@@ -112,3 +112,27 @@ class HintTieBreakTests(unittest.TestCase):
         text = "The ship sails at dawn and you have the key in het water with de crew."
         got, _ = L.detect(text, hint="nl")
         self.assertEqual(got, "en")
+
+
+class InventoryTests(unittest.TestCase):
+    def test_inventory_groups_by_detected_language(self):
+        import tempfile, pathlib
+        d = pathlib.Path(tempfile.mkdtemp())
+        (d / "a.en.srt").write_text("I do not know what you are talking about.")
+        (d / "b.hr.srt").write_text("Ne znam o čemu govoriš, ali ovo je čudno i vrijeme je da idemo.")
+        inv = L.inventory({"en": d / "a.en.srt", "hr": d / "b.hr.srt"})
+        self.assertEqual(inv["en"], ["en"])
+        self.assertIn(inv["hr"][0], ("hr", "bs"))
+
+    def test_inventory_skips_unreadable(self):
+        import pathlib, tempfile
+        d = pathlib.Path(tempfile.mkdtemp())
+        self.assertEqual(L.inventory({"en": d / "missing.srt"}), {})
+
+    def test_names_and_family(self):
+        self.assertEqual(L.name("hr"), "Croatian")
+        self.assertEqual(L.name("zz"), "zz")
+        self.assertEqual(L.name(""), "")
+        self.assertTrue(L.same_language("hr", "bs"))
+        self.assertFalse(L.same_language("en", "hr"))
+        self.assertFalse(L.same_language("", "hr"))

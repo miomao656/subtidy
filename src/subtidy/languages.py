@@ -12,6 +12,8 @@ from __future__ import annotations
 import re
 import unicodedata
 
+from .text import decode
+
 # writing systems, checked by code point range before any word scoring
 SCRIPTS = [
     ("cyrillic", r"[\u0400-\u04FF]"),
@@ -218,3 +220,49 @@ def looks_like(text: str, lang: str, threshold: float = 0.0) -> bool:
         return False
     hits = len(set(tokens) & prof["words"])
     return hits >= 2 or (hits >= 1 and len(tokens) <= 4)
+
+
+# Human-readable names, because a prompt says "Translate from English to Croatian", not "en to hr".
+NAMES = {
+    "en": "English", "hr": "Croatian", "sr": "Serbian", "bs": "Bosnian", "sl": "Slovenian",
+    "de": "German", "fr": "French", "es": "Spanish", "it": "Italian", "pt": "Portuguese",
+    "nl": "Dutch", "pl": "Polish", "cs": "Czech", "sk": "Slovak", "hu": "Hungarian",
+    "ro": "Romanian", "tr": "Turkish", "ru": "Russian", "uk": "Ukrainian", "bg": "Bulgarian",
+    "el": "Greek", "ar": "Arabic", "he": "Hebrew", "ja": "Japanese", "zh": "Chinese",
+    "ko": "Korean", "th": "Thai", "hi": "Hindi",
+}
+
+
+def name(code: str) -> str:
+    """ISO code or a label -> a name safe to put in a prompt ("hr" -> "Croatian")."""
+    if not code:
+        return code
+    low = code.lower()
+    return NAMES.get(low, code)
+
+
+def same_language(a: str, b: str) -> bool:
+    """True when two labels mean the same language, allowing for families and unknown values."""
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    fa, fb = FAMILIES.get(a), FAMILIES.get(b)
+    return bool(fa and fa == fb)
+
+
+def inventory(sidecars: dict) -> dict[str, list[str]]:
+    """{filename: path} -> {detected language: [filenames]}, using content, not the filename.
+
+    The filename is passed as a hint so "movie.hr.srt" that is really Serbian lands in the
+    south-slavic family instead of being reported as a mismatch.
+    """
+    out: dict[str, list[str]] = {}
+    for label, path in sidecars.items():
+        try:
+            text = decode(path.read_bytes())
+        except OSError:
+            continue
+        lang, _conf = detect(text, hint=label)
+        out.setdefault(lang, []).append(label)
+    return out
