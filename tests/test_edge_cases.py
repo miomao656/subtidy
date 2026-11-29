@@ -240,3 +240,14 @@ class ParallelTests(unittest.TestCase):
             a = normalize.normalize_paths([d1], jobs=1)
             b = normalize.normalize_paths([d2], jobs=4)
             self.assertEqual(a["fixes"], b["fixes"])
+
+
+    def test_clean_file_contributes_no_fix_counts(self):
+        """Covers the 'outcome.changed is empty' branch: a clean file must not bump any counter."""
+        with tempfile.TemporaryDirectory() as d:
+            clean = pathlib.Path(d) / "clean.srt"
+            clean.write_text("1\n00:00:01,000 --> 00:00:02,000\nZdravo.\n")
+            (pathlib.Path(d) / "dirty.srt").write_bytes((FX / "markup.srt").read_bytes())
+            res = normalize.normalize_paths([d])
+            self.assertEqual(res["files"], 2)
+            self.assertEqual(res["changed"], 1)
