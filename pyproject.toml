@@ -32,11 +32,5 @@ where = ["src"]
 [project.optional-dependencies]
 dev = ["coverage>=7"]
 
-[tool.coverage.run]
-source = ["src/subtidy"]
-branch = true
-
-[tool.coverage.report]
-fail_under = 95
-show_missing = true
-skip_covered = false
+# Coverage lives in .coveragerc: coverage on Python < 3.11 cannot read pyproject.toml
+# without its [toml] extra, and CI runs 3.10.

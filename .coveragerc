@@ -1,0 +1,8 @@
+[run]
+source = src/subtidy
+branch = true
+
+[report]
+fail_under = 95
+show_missing = true
+skip_covered = false
