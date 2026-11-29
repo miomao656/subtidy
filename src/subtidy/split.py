@@ -25,7 +25,7 @@ def split_file(path: Path, max_cues: int = 2500, dry_run: bool = False) -> list[
     return written
 
 
-def split_paths(paths, max_cues: int = 2500, dry_run: bool = False) -> dict:
+def split_paths(paths, max_cues: int = 2500, dry_run: bool = False, retire: bool = False) -> dict:
     files = []
     for p in map(Path, paths):
         files.extend([p] if p.is_file() else sorted(p.rglob("*.srt")))
@@ -37,4 +37,8 @@ def split_paths(paths, max_cues: int = 2500, dry_run: bool = False) -> dict:
             continue
         if parts:
             split_files.append({"src": str(f), "parts": [str(p) for p in parts]})
+            if retire and not dry_run:
+                # a *.split-source suffix stops the glob for *.srt, so the oversize original is no
+                # longer offered to pipelines that cannot handle it (and nothing is lost)
+                f.rename(f.with_name(f.name + ".split-source"))
     return {"files": len(files), "split": len(split_files), "dry_run": dry_run, "results": split_files}

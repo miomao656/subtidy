@@ -1,4 +1,9 @@
-# subtidy
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="subtidy" width="420">
+  </picture>
+</p>
 
 [![ci](https://github.com/miomao656/subtidy/actions/workflows/ci.yml/badge.svg)](https://github.com/miomao656/subtidy/actions/workflows/ci.yml)
 [![coverage](https://img.shields.io/badge/coverage-100%25%20statements%20%2B%20branches-brightgreen)](https://github.com/miomao656/subtidy)
@@ -63,7 +68,8 @@ subtidy split     /media --max-cues 2500        # break files a pipeline refuses
 | `normalize` | strips markup/overrides/entities, drops drawing + empty cues, merges karaoke repeats, fixes zero/overlap timings, wraps long lines, converts BOM/CRLF/UTF-16/cp1250 → UTF-8; `.orig` backup, atomic replace, idempotent |
 | `verify` | compares a translation with its source: cue count and timings (`--strict`), empty cues, lines still in the source language |
 | `split` | cuts oversize files into `name.partN.srt` |
-| `serve` | the same three over HTTP |
+| `doctor` | checks Python, version, working directory, language profiles and library roots |
+| `serve` | the same commands over HTTP (adds `/doctor`) |
 
 ## Language agnostic
 
@@ -84,15 +90,31 @@ subtidy verify movie.sr.srt movie.en.srt --src-lang auto --tgt-lang en
 ## Commands
 
 ```text
-subtidy audit     PATH...  [--json] [--out FILE] [--jobs N] [--fail-on N]
+subtidy audit     PATH...  [--format text|json|sarif] [--out FILE] [--jobs N] [--fail-on N]
 subtidy normalize PATH...  [--dry-run] [--jobs N] [--journal FILE] [--lock FILE]
-subtidy verify    SRC TARGET [--strict] [--json] [--src-lang L] [--tgt-lang L]
-subtidy split     PATH...  [--max-cues N] [--dry-run]
+                           [--output-dir DIR] [--no-backups] [--purge-backups]
+subtidy verify    SRC TARGET [--strict] [--json] [--diff] [--src-lang L] [--tgt-lang L]
+subtidy split     PATH...  [--max-cues N] [--retire] [--dry-run]
+subtidy doctor    [ROOT...]                     # is this installation healthy?
 subtidy serve     [--root PATH]... [--host H] [--port P]
 ```
 
-Exit codes: `0` clean · `1` audit found more issues than `--fail-on` / lock held ·
+Exit codes: `0` clean · `1` audit found more issues than `--fail-on`, lock held, or doctor failed ·
 `3` verify found content problems · `4` verify found structural problems (missing target, marker).
+
+Safe and CI-friendly:
+
+```bash
+subtidy doctor /media                          # installation + library sanity, exit 1 if broken
+subtidy audit /media --format sarif --out audit.sarif   # GitHub code scanning
+subtidy normalize /media --output-dir /tmp/clean        # never mutate the library
+subtidy verify movie.en.srt movie.hr.srt --diff         # cue-level differences
+subtidy split /media --max-cues 2500 --retire           # and stop pipelines picking the original
+subtidy normalize /media --purge-backups                # drop months of .orig files
+```
+
+Bidi controls and zero-width marks are stripped from cue text; files over 64 MB are refused rather
+than loaded (a 2 GB "subtitle" is an upstream bug).
 
 Patterns: `crlf` · `markup` · `ass-override` · `html-entity` · `drawing-junk` · `empty-cue` ·
 `duplicate-lines` · `bad-timing` · `overlap` · `no-letters-cue` · `long-line` · `oversize` ·
@@ -154,6 +176,7 @@ GET  /audit?root=/media/tv        # summary of one root
 POST /normalize {"paths": [], "dry_run": true}
 POST /verify    {"src": "…", "target": "…", "strict": false}
 POST /split     {"max_cues": 2500, "dry_run": true}
+GET  /doctor                      # installation and root health
 ```
 
 ## Development

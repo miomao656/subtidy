@@ -70,7 +70,23 @@ def normalize_text(text: str) -> tuple[str, set[str], int, int]:
     return srt.dump(merged), changed, before, len(merged)
 
 
-def normalize_file(path: Path, dry_run: bool = False, backup_suffix: str = ".orig") -> Outcome:
+def purge_backups(paths) -> int:
+    """Delete `.orig` files. For libraries that keep months of them by accident."""
+    removed = 0
+    for p in map(Path, paths):
+        files = [p] if p.is_file() else list(p.rglob("*.orig"))
+        for f in files:
+            if f.name.endswith(".orig"):
+                try:
+                    f.unlink()
+                    removed += 1
+                except OSError:
+                    continue
+    return removed
+
+
+def normalize_file(path: Path, dry_run: bool = False, backup_suffix: str = ".orig",
+                   output_dir: Path | None = None, keep_backups: bool = True) -> Outcome:
     raw = path.read_bytes()
     text = decode(raw)
     body, changed, before, after = normalize_text(text)
@@ -78,19 +94,26 @@ def normalize_file(path: Path, dry_run: bool = False, backup_suffix: str = ".ori
     if not changed or body == text:
         return outcome
     if not dry_run:
-        backup = path.with_name(path.name + backup_suffix)
-        if not backup.exists():
-            backup.write_bytes(raw)
+        # OUTPUT_DIR mode: write a cleaned copy and never touch the original (and no backup to keep)
+        target = path
+        if output_dir is not None:
+            target = Path(output_dir) / path.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+        elif keep_backups:
+            backup = path.with_name(path.name + backup_suffix)
+            if not backup.exists():
+                backup.write_bytes(raw)
         # atomic: a crash, a full disk or a dropped network mount must not leave a half-written file
-        tmp = path.with_name(path.name + ".subtidy-tmp")
+        tmp = target.with_name(target.name + ".subtidy-tmp")
         tmp.write_text(body, encoding="utf-8")
-        os.replace(tmp, path)
+        os.replace(tmp, target)
         outcome.written = True
     return outcome
 
 
 def normalize_paths(paths, dry_run: bool = False, jobs: int = 1,
-                    journal: Path | None = None) -> dict:
+                    journal: Path | None = None, output_dir: Path | None = None,
+                    keep_backups: bool = True) -> dict:
     files = []
     for p in map(Path, paths):
         files.extend([p] if p.is_file() else sorted(p.rglob("*.srt")))
@@ -105,7 +128,8 @@ def normalize_paths(paths, dry_run: bool = False, jobs: int = 1,
 
     def one(f: Path):
         try:
-            return normalize_file(f, dry_run=dry_run)
+            return normalize_file(f, dry_run=dry_run, output_dir=output_dir,
+                                  keep_backups=keep_backups)
         except OSError:
             return None
 

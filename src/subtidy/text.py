@@ -2,6 +2,9 @@
 from __future__ import annotations
 import re
 
+# bidi controls and zero-width marks leak in from RTL sources and make Latin target text render
+# in the wrong order; they carry no dialogue
+BIDI = re.compile("[\u200e\u200f\u202a-\u202e\u2066-\u2069\u200b\u200c\u200d\ufeff]")
 TAG = re.compile(r"</?(?:font|span|i|b|u|s|c|v|p|br|ruby|rt)\b[^>]*>", re.I)
 OVERRIDE = re.compile(r"\{[^}]*\}")
 DRAWING = re.compile(r"^[mbhvlcqstMBHVLCQST][mbhvlcqstMBHVLCQST0-9.,\- ]*$")
@@ -42,8 +45,9 @@ def decode(raw: bytes) -> str:
 
 
 def clean_text(text: str) -> str:
-    """Plain dialogue: no markup, no ASS overrides, no entities, no repeated whitespace."""
+    """Plain dialogue: no markup, no ASS overrides, no entities, no bidi controls, no runs of space."""
     t = OVERRIDE.sub("", TAG.sub("", text))
+    t = BIDI.sub("", t)
     for k, v in EMAP.items():
         t = t.replace(k, v)
     return re.sub(r"\s+", " ", t).strip()
@@ -57,3 +61,14 @@ def is_drawing(text: str) -> bool:
     if not DRAWING.match(text):
         return False
     return len(re.findall(r"\d+(?:\.\d+)?", text)) >= 6
+
+
+DEFAULT_MAX_BYTES = 64 * 1024 * 1024
+
+
+def read_text(path, max_bytes: int = DEFAULT_MAX_BYTES) -> str:
+    """Read a subtitle with a size guard: a 2 GB file is a bug upstream, not a subtitle."""
+    raw = path.read_bytes()
+    if len(raw) > max_bytes:
+        raise ValueError("%s is %d bytes, over the %d byte limit" % (path, len(raw), max_bytes))
+    return decode(raw)

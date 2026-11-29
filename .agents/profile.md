@@ -35,6 +35,11 @@ PYTHONPATH=src python3 -m coverage run -m unittest discover -s tests && python3 
 PYTHONPATH=src python3 -m subtidy.cli --version
 ```
 
+## Assets
+
+- `assets/logo*.svg` — the mark and wordmark (light/dark variants); `assets/logo-mark.png` for
+  package metadata. Always edit the SVG and re-render, never the PNG.
+
 ## Tooling
 
 - Python 3.10–3.13 (CI matrix), `unittest`, `coverage` (dev extra only)

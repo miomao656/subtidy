@@ -254,7 +254,7 @@ def same_language(a: str, b: str) -> bool:
     return bool(fa and fa == fb)
 
 
-def inventory(sidecars: dict) -> dict[str, list[str]]:
+def inventory(sidecars: dict, cache: dict | None = None) -> dict[str, list[str]]:
     """{filename: path} -> {detected language: [filenames]}, using content, not the filename.
 
     The filename is passed as a hint so "movie.hr.srt" that is really Serbian lands in the
@@ -263,9 +263,22 @@ def inventory(sidecars: dict) -> dict[str, list[str]]:
     out: dict[str, list[str]] = {}
     for label, path in sidecars.items():
         try:
-            text = decode(path.read_bytes())
+            stat = path.stat()
         except OSError:
             continue
-        lang, _conf = detect(text, hint=label)
+        key = str(path)
+        lang = None
+        if cache is not None:
+            hit = cache.get(key)
+            if hit and hit[0] == stat.st_mtime and hit[1] == stat.st_size:
+                lang = hit[2]
+        if lang is None:
+            try:
+                text = decode(path.read_bytes())
+            except OSError:
+                continue
+            lang, _conf = detect(text, hint=label)
+            if cache is not None:
+                cache[key] = (stat.st_mtime, stat.st_size, lang)
         out.setdefault(lang, []).append(label)
     return out

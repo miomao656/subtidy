@@ -4,7 +4,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, audit, normalize, split, verify
+from . import __version__, audit, doctor, normalize, split, verify
 
 ROOTS: list[Path] = []
 
@@ -27,6 +27,8 @@ class Handler(BaseHTTPRequestHandler):
         path, _, query = self.path.partition("?")
         if path == "/health":
             return self._send(200, {"ok": True, "version": __version__, "roots": [str(r) for r in ROOTS]})
+        if path == "/doctor":
+            return self._send(200, doctor.check([str(r) for r in ROOTS]))
         if path == "/audit":
             targets = [r for r in ROOTS] or self._paths_from(query)
             if not targets:

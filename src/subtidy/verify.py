@@ -62,3 +62,18 @@ def verify(src: Path, target: Path, strict: bool = False,
     return {"src": str(src), "target": str(target), "strict": strict,
             "src_lang": want_src, "target_lang": detected_tgt,
             "ok": code == 0, "code": code, **problems}
+
+
+def diff(src: Path, target: Path, limit: int = 50) -> list[dict]:
+    """Cue-level differences, for the person who has to fix them."""
+    a = srt.parse(decode(src.read_bytes())) if src.exists() else []
+    b = srt.parse(decode(target.read_bytes())) if target.exists() else []
+    out: list[dict] = []
+    for i in range(max(len(a), len(b))):
+        left = a[i].text if i < len(a) else None
+        right = b[i].text if i < len(b) else None
+        if left != right:
+            out.append({"cue": i + 1, "source": left, "target": right})
+        if len(out) >= limit:
+            break
+    return out

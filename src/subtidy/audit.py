@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import languages, srt
+from . import __version__, languages, srt
 from .text import clean_text, is_drawing, decode
 
 TAG = re.compile(r"</?(?:font|span|i|b|u|s|c|v|p|br|ruby|rt)\b[^>]*>", re.I)
@@ -111,3 +111,29 @@ def audit_paths(paths, jobs: int = 1) -> dict:
     return {"files": len(files), "files_with_issues": len(bad),
             "issue_counts": dict(counts.most_common()),
             "reports": [r.to_dict() for r in bad]}
+
+
+SARIF_LEVEL = {
+    "unreadable": "error", "no-cues": "error", "webvtt-not-srt": "error",
+    "bad-timing": "error", "empty-cue": "warning", "language-mismatch": "warning",
+}
+
+
+def to_sarif(reports: list[dict]) -> dict:
+    """SARIF 2.1.0 for GitHub code scanning and CI dashboards."""
+    rules, results = {}, []
+    for rep in reports:
+        for issue in rep.get("issues", []):
+            rules.setdefault(issue, {"id": issue, "name": issue,
+                                     "shortDescription": {"text": "subtitle: " + issue}})
+            results.append({
+                "ruleId": issue,
+                "level": SARIF_LEVEL.get(issue, "note"),
+                "message": {"text": "%s (%d cues)" % (issue, rep.get("cues", 0))},
+                "locations": [{"physicalLocation": {"artifactLocation": {"uri": rep.get("path", "")},
+                                                    "region": {"startLine": 1}}}],
+            })
+    return {"$schema": "https://json.schemastore.org/sarif-2.1.0.json", "version": "2.1.0",
+            "runs": [{"tool": {"driver": {"name": "subtidy", "version": __version__}},
+                      "rules": [rules[k] for k in sorted(rules)],
+                      "results": results}]}
