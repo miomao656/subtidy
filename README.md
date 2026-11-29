@@ -74,9 +74,13 @@ Every release publishes `subtidy-X.Y.Z-py3-none-any.whl`, `subtidy-X.Y.Z.tar.gz`
 as release assets, so a mirror or an offline host can verify what it installs:
 
 ```bash
-curl -LO https://github.com/miomao656/subtidy/releases/download/v1.0.0/SHA256SUMS.txt
-sha256sum -c SHA256SUMS.txt
+gh release download v1.0.0 --repo miomao656/subtidy --pattern "*" --dir subtidy-1.0.0
+cd subtidy-1.0.0 && sha256sum -c SHA256SUMS.txt
 ```
+
+`gh release download` goes through the API and is authoritative. Plain `curl` against the
+`/releases/download/...` URL is CDN-backed, and for a few minutes after an asset is re-uploaded it can
+still serve the previous bytes — if a checksum fails, wait a moment or use `gh`, don't assume tampering.
 
 Check that the installation can do its job:
 
