@@ -1,7 +1,7 @@
 """split, resumable journal, lock, language plumbing — the upgrades, each pinned."""
 import contextlib, io, json, pathlib, tempfile, unittest
 
-from subtidy import cli, normalize, run, split, srt
+from subtidy import cli, languages as L, normalize, run, split, srt
 
 FX = pathlib.Path(__file__).parent / "fixtures"
 
@@ -179,7 +179,7 @@ class LanguagePlumbingTests(unittest.TestCase):
             p = pathlib.Path(d) / "movie.en.srt"     # claims English
             p.write_text("1\n00:00:01,000 --> 00:00:02,000\nNe znam o čemu govoriš, ali ovo je čudno i vrijeme je.\n")
             rep = audit.audit_file(p)
-            self.assertEqual(rep.lang, "hr")
+            self.assertEqual(L.FAMILIES.get(rep.lang), "south-slavic")
             self.assertIn("language-mismatch", rep.issues)
 
     def test_audit_accepts_a_matching_language(self):

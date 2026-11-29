@@ -14,6 +14,32 @@ ASS_OVR = re.compile(r"\{[^}]*\}")
 ENTITY = re.compile(r"&(?:[a-z]+|#\d+|#x[0-9a-f]+);", re.I)
 
 
+VTT_MARKERS = ("WEBVTT", "Kind:", "Language:", "NOTE ")
+
+
+def looks_like_vtt(text: str) -> bool:
+    """A .vtt renamed to .srt parses to zero cues and then looks like an empty file."""
+    head = text.lstrip()[:200]
+    return head.startswith("WEBVTT") or any(m in head for m in VTT_MARKERS[1:])
+
+
+def dual_language(cue) -> bool:
+    """True when the cue carries two writing systems or two language families on separate lines.
+
+    Anime releases ship "English / Croatian" in one cue; translating that produces garbage in both.
+    """
+    lines = [l for l in (cue.lines or []) if l.strip()]
+    if len(lines) < 2:
+        return False
+    fams = set()
+    for line in lines:
+        lang, _conf = languages.detect(line)
+        if lang in ("unknown", "latin-unknown"):
+            continue
+        fams.add(languages.FAMILIES.get(lang, lang))
+    return len(fams) > 1
+
+
 @dataclass
 class Report:
     path: str
@@ -34,7 +60,7 @@ def audit_text(text: str, path: str = "") -> Report:
     cues = srt.parse(text)
     r = Report(path=path, cues=len(cues))
     if not cues:
-        r.issues.append("no-cues")
+        r.issues.append("webvtt-not-srt" if looks_like_vtt(text) else "no-cues")
         return r
     bodies = [c.text for c in cues]
     if any(TAG.search(b) for b in bodies): r.issues.append("markup")
@@ -52,6 +78,7 @@ def audit_text(text: str, path: str = "") -> Report:
     overlaps = sum(1 for a, b in zip(cues, cues[1:]) if b.start < a.end - 0.5)
     if overlaps > 2: r.issues.append("overlap")
     if any(len(b) > 250 for b in bodies): r.issues.append("long-line")
+    if any(dual_language(c) for c in cues): r.issues.append("multilingual-cue")
     hint = _hinted_lang(path)
     r.lang, _conf = languages.detect(text, hint=hint)
     if hint and r.lang not in ("unknown", "latin-unknown"):

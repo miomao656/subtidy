@@ -33,7 +33,10 @@ def normalize_text(text: str) -> tuple[str, set[str], int, int]:
     before = len(cues)
     cleaned: list[srt.Cue] = []
     for cue in cues:
-        body = clean_text(cue.text)
+        # clean each source line on its own: joining first would weld two languages into one line
+        parts = [clean_text(l) for l in (cue.lines or [cue.text])]
+        parts = [p for p in parts if p]
+        body = " ".join(parts)
         if body != cue.text:
             if not body:
                 changed.add("empty-cue")
@@ -42,11 +45,11 @@ def normalize_text(text: str) -> tuple[str, set[str], int, int]:
         if is_drawing(body):
             changed.add("drawing-junk")
             continue
-        cleaned.append(srt.Cue(cue.index, cue.start, cue.end, body))
+        cleaned.append(srt.Cue(cue.index, cue.start, cue.end, body, parts))
 
     merged: list[srt.Cue] = []
     for cue in cleaned:
-        if merged and cue.text == merged[-1].text and cue.text:
+        if merged and cue.text == merged[-1].text and cue.text and len(cue.lines) == 1:
             merged[-1].end = max(merged[-1].end, cue.end)   # keep the span, drop the repeat
             changed.add("duplicate-lines")
         else:

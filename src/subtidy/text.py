@@ -11,10 +11,29 @@ EMAP = {"&amp;": "&", "&#38;": "&", "&lt;": "<", "&#60;": "<", "&gt;": ">", "&#6
 
 
 def decode(raw: bytes) -> str:
-    """UTF-8 first, then cp1250 (the usual Windows-1250 rip), else lossy UTF-8."""
+    """Bytes -> text, for every encoding a subtitle tool actually emits.
+
+    Order matters: BOMs first (they are unambiguous), then the NUL-heavy UTF-16 pattern that some
+    Windows tools write without a BOM, then UTF-8, then cp1250 (the usual Eastern-European rip),
+    then cp1252 (the usual Western-European one), then lossy UTF-8.
+    """
+    if raw[:4] == b"\xff\xfe\x00\x00":
+        return raw[4:].decode("utf-32-le", errors="replace")
+    if raw[:4] == b"\x00\x00\xfe\xff":
+        return raw[4:].decode("utf-32-be", errors="replace")
+    if raw[:2] == b"\xff\xfe":
+        return raw[2:].decode("utf-16-le", errors="replace")
+    if raw[:2] == b"\xfe\xff":
+        return raw[2:].decode("utf-16-be", errors="replace")
     if raw[:3] == b"\xef\xbb\xbf":
         raw = raw[3:]
-    for enc in ("utf-8", "cp1250"):
+    elif raw[:2] and b"\x00" in raw[:40]:
+        # no BOM but half the bytes are NUL: a UTF-16 file. LE when the NULs sit on odd offsets.
+        sample = raw[:40]
+        if sample[1::2].count(0) > sample[0::2].count(0):
+            return raw.decode("utf-16-le", errors="replace")
+        return raw.decode("utf-16-be", errors="replace")
+    for enc in ("utf-8", "cp1250", "cp1252"):
         try:
             return raw.decode(enc)
         except UnicodeDecodeError:
