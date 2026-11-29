@@ -86,8 +86,10 @@ class LookLikeTests(unittest.TestCase):
     def test_unknown_language_is_false(self):
         self.assertFalse(L.looks_like("anything", "zz"))
 
-    def test_short_line_single_hit(self):
-        self.assertTrue(L.looks_like("the key", "en"))
+    def test_short_line_is_no_longer_evidence(self):
+        # this used to return True and caused good Croatian lines to be called French
+        self.assertFalse(L.looks_like("the key", "en"))
+        self.assertFalse(L.looks_like("Ne vidim je!", "fr"))
 
     def test_script_mismatch_is_false(self):
         self.assertFalse(L.looks_like("Привет", "en"))
