@@ -134,5 +134,6 @@ class InventoryTests(unittest.TestCase):
         self.assertEqual(L.name("zz"), "zz")
         self.assertEqual(L.name(""), "")
         self.assertTrue(L.same_language("hr", "bs"))
+        self.assertTrue(L.same_language("hr", "hr"))      # identical labels
         self.assertFalse(L.same_language("en", "hr"))
         self.assertFalse(L.same_language("", "hr"))
