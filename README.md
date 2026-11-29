@@ -1,93 +1,148 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
-    <img src="assets/logo.svg" alt="subtidy" width="420">
+    <img src="assets/logo.svg" alt="subtidy" width="400">
   </picture>
 </p>
 
-[![ci](https://github.com/miomao656/subtidy/actions/workflows/ci.yml/badge.svg)](https://github.com/miomao656/subtidy/actions/workflows/ci.yml)
-[![coverage](https://img.shields.io/badge/coverage-100%25%20statements%20%2B%20branches-brightgreen)](https://github.com/miomao656/subtidy)
-[![python](https://img.shields.io/badge/python-3.10%20%7C%203.12%20%7C%203.13-blue)](https://github.com/miomao656/subtidy)
-[![license](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+<p align="center">
+  <strong>Find, fix and verify subtitle libraries — in any language, without losing dialogue.</strong><br>
+  <sub>Zero dependencies · Python ≥ 3.10 · MIT</sub>
+</p>
 
-**Find, fix and verify subtitle libraries — in any language, without losing dialogue.**
+<p align="center">
+  <a href="https://github.com/miomao656/subtidy/actions/workflows/ci.yml"><img alt="ci" src="https://github.com/miomao656/subtidy/actions/workflows/ci.yml/badge.svg"></a>
+  <img alt="coverage" src="https://img.shields.io/badge/coverage-100%25%20statements%20%2B%20branches-brightgreen">
+  <img alt="python" src="https://img.shields.io/badge/python-3.10%20%7C%203.12%20%7C%203.13-blue">
+  <img alt="license" src="https://img.shields.io/badge/license-MIT-green">
+</p>
 
-Subtitle libraries rot. Files pass through rips, converters, OCR and translation tools, and each step
-leaves a trace: leftover `<font face="…">` markup, ASS override blocks, karaoke-duplicated lines,
-zero-duration cues, overlapping timings, stub files, and `.hr.srt` files that are still English.
+---
 
-`subtidy` treats that as a **library problem, not a per-file problem**: classify everything, repair
-what is safe to repair, and verify that a translation actually happened.
+Subtitle libraries rot quietly. Files pass through rips, converters, OCR passes and translation
+tools, and each step leaves a trace — leftover markup, duplicated lines, broken timings, stub files,
+and translated files that were never actually translated.
+
+Most tools fix one file at a time. **subtidy treats the library as the unit**: it inventories what is
+wrong across thousands of files, repairs what can be repaired safely, and verifies that a translation
+really happened.
 
 ```console
-$ subtidy audit /media/tv /media/movies
-files: 23677, with issues: 18124
-  crlf               10969
-  markup             10349
-  ass-override        7182
-  duplicate-lines     6275
-  overlap             3668
+$ subtidy audit /library
+files: 12480, with issues: 9214
+  crlf               6102
+  markup             5840
+  ass-override       4021
+  duplicate-lines    3389
+  overlap            1902
 ```
 
-## Contents
+<details>
+<summary><b>Contents</b></summary>
 
+- [Install](#install)
 - [Quick start](#quick-start)
-- [What it does](#what-it-does)
-- [Language agnostic](#language-agnostic)
+- [Before and after](#before-and-after)
 - [Commands](#commands)
-- [Detection](#detection)
+- [What it detects](#what-it-detects)
+- [Language agnostic](#language-agnostic)
 - [Design rules](#design-rules)
-- [Why not Subtitle Edit / srt-linter / srtool](#why-not-subtitle-edit--srt-linter--srtool)
+- [Why not Subtitle Edit, srt-linter or srtool](#why-not-subtitle-edit-srt-linter-or-srtool)
 - [HTTP service](#http-service)
 - [Development](#development)
 - [License](#license)
 
+</details>
+
+## Install
+
+```bash
+pip install .                     # from a clone of this repository
+# or run it without installing anything
+PYTHONPATH=src python3 -m subtidy.cli --version
+```
+
+Check that the installation can do its job:
+
+```console
+$ subtidy doctor /library
+{
+ "ok": true,
+ "checks": [
+  {"check": "python",             "ok": true, "detail": "3.13.18",        "fatal": true},
+  {"check": "version",            "ok": true, "detail": "0.3.0",          "fatal": false},
+  {"check": "working directory",  "ok": true, "detail": "/home/user",     "fatal": true},
+  {"check": "language profiles",  "ok": true, "detail": "27 languages",   "fatal": false},
+  {"check": "root /library",      "ok": true, "detail": "readable",       "fatal": false}
+ ]
+}
+```
+
 ## Quick start
 
-```bash
-pip install .                    # or: PYTHONPATH=src python3 -m subtidy.cli …
-subtidy audit      /media                       # classify, change nothing
-subtidy normalize  /media --dry-run             # rehearse the repairs
-subtidy normalize  /media --jobs 8              # repair in place, .orig backups, atomic writes
-subtidy verify     movie.en.srt movie.hr.srt    # is this translation trustworthy?
-```
-
-Typical library maintenance run:
+Three commands cover most of the work:
 
 ```bash
-subtidy audit     /media --jobs 8 --fail-on 0   # cron/monitoring: exit 1 past N bad files
-subtidy normalize /media --jobs 8 --journal .subtidy.journal --lock .subtidy.lock
-subtidy split     /media --max-cues 2500        # break files a pipeline refuses
+# 1. what is wrong? (read-only, never writes)
+subtidy audit /library
+
+# 2. repair it (atomic writes, .orig backups, idempotent)
+subtidy normalize /library --jobs 8
+
+# 3. did this translation actually happen?
+subtidy verify example.en.srt example.hr.srt
 ```
 
-## What it does
-
-| command | effect |
-|---|---|
-| `audit` | classifies every `.srt` by pathology, writes JSON, changes nothing |
-| `normalize` | strips markup/overrides/entities, drops drawing + empty cues, merges karaoke repeats, fixes zero/overlap timings, wraps long lines, converts BOM/CRLF/UTF-16/cp1250 → UTF-8; `.orig` backup, atomic replace, idempotent |
-| `verify` | compares a translation with its source: cue count and timings (`--strict`), empty cues, lines still in the source language |
-| `split` | cuts oversize files into `name.partN.srt` |
-| `doctor` | checks Python, version, working directory, language profiles and library roots |
-| `serve` | the same commands over HTTP (adds `/doctor`) |
-
-## Language agnostic
-
-Nothing assumes a language. Inputs are **detected from content**, filename is only a hint, and the
-output language is the caller's choice.
+Rehearse a repair before committing to it:
 
 ```bash
-subtidy verify movie.sr.srt movie.en.srt --src-lang auto --tgt-lang en
+subtidy normalize /library --dry-run
 ```
 
-- **Detection** — writing system + length-weighted stop-word profiles + diacritic fingerprints.
-  Measured 180/180 real `.en`/`.hr`/`.sr` files correct with no filename hint.
-- **Mislabels** — `audit` reports `language-mismatch` when a `.en.srt` is actually Croatian, the class
-  of error that silently poisons a translation pipeline.
-- **Families** — hr/bs/sr are one family, so a mislabel inside it is not reported as an error.
-- **Verification** — flags lines that still look like the source, and targets that never left it.
+## Before and after
+
+A cue as converters tend to leave it — markup, an override block, a duplicated line, a zero-length
+timing:
+
+```text
+1
+00:00:01,000 --> 00:00:02,500
+<font face="SomeFont" size="30">{\i1}Line one{\i0}</font>
+
+2
+00:00:02,500 --> 00:00:02,500
+Line two
+
+3
+00:00:03,000 --> 00:00:04,000
+Line two
+```
+
+After `subtidy normalize`:
+
+```text
+1
+00:00:01,000 --> 00:00:02,500
+Line one
+
+2
+00:00:02,500 --> 00:00:04,000
+Line two
+```
+
+Markup gone, the empty cue given a real duration, the repeated line merged into one span — and
+**nothing is truncated**: over-long lines are wrapped, never cut.
 
 ## Commands
+
+| command | purpose | writes? |
+|---|---|:--:|
+| `audit PATH…` | classify every `.srt` by pathology; text, JSON or SARIF | no |
+| `normalize PATH…` | repair in place, or emit cleaned copies with `--output-dir` | yes |
+| `verify SRC TARGET` | compare a translation with its source | no |
+| `split PATH…` | cut oversize files into `*.partN.srt` | yes |
+| `doctor [ROOT…]` | check the installation and the library roots | no |
+| `serve` | the same operations over HTTP | yes |
 
 ```text
 subtidy audit     PATH...  [--format text|json|sarif] [--out FILE] [--jobs N] [--fail-on N]
@@ -95,101 +150,153 @@ subtidy normalize PATH...  [--dry-run] [--jobs N] [--journal FILE] [--lock FILE]
                            [--output-dir DIR] [--no-backups] [--purge-backups]
 subtidy verify    SRC TARGET [--strict] [--json] [--diff] [--src-lang L] [--tgt-lang L]
 subtidy split     PATH...  [--max-cues N] [--retire] [--dry-run]
-subtidy doctor    [ROOT...]                     # is this installation healthy?
+subtidy doctor    [ROOT...]
 subtidy serve     [--root PATH]... [--host H] [--port P]
 ```
 
-Exit codes: `0` clean · `1` audit found more issues than `--fail-on`, lock held, or doctor failed ·
-`3` verify found content problems · `4` verify found structural problems (missing target, marker).
+Exit codes: `0` clean · `1` audit above `--fail-on`, lock held, or doctor unhealthy ·
+`3` verify content problems · `4` verify structural problems.
 
-Safe and CI-friendly:
+<details>
+<summary><b>Library maintenance recipes</b></summary>
 
 ```bash
-subtidy doctor /media                          # installation + library sanity, exit 1 if broken
-subtidy audit /media --format sarif --out audit.sarif   # GitHub code scanning
-subtidy normalize /media --output-dir /tmp/clean        # never mutate the library
-subtidy verify movie.en.srt movie.hr.srt --diff         # cue-level differences
-subtidy split /media --max-cues 2500 --retire           # and stop pipelines picking the original
-subtidy normalize /media --purge-backups                # drop months of .orig files
+# monitoring: fail the job only when the bad-file count grows past a threshold
+subtidy audit /library --jobs 8 --fail-on 5
+
+# CI: SARIF feeds GitHub code scanning
+subtidy audit /library --format sarif --out audit.sarif
+
+# safe mode: write cleaned copies, never mutate the library
+subtidy normalize /library --output-dir /tmp/clean
+
+# resumable, single-writer run over a slow network mount
+subtidy normalize /library --jobs 8 --journal .subtidy.journal --lock .subtidy.lock
+
+# break files a pipeline refuses, and retire the oversize original
+subtidy split /library --max-cues 2500 --retire
+
+# housekeeping
+subtidy normalize /library --purge-backups
 ```
 
-Bidi controls and zero-width marks are stripped from cue text; files over 64 MB are refused rather
-than loaded (a 2 GB "subtitle" is an upstream bug).
+</details>
 
-Patterns: `crlf` · `markup` · `ass-override` · `html-entity` · `drawing-junk` · `empty-cue` ·
-`duplicate-lines` · `bad-timing` · `overlap` · `no-letters-cue` · `long-line` · `oversize` ·
-`undersized` · `mostly-duplicate` · `multilingual-cue` · `webvtt-not-srt` · `no-cues` ·
-`unreadable` · `language-mismatch`
+## What it detects
 
-## Detection
+**Reported by `audit`** (and by `--format json|sarif`):
 
-`audit` is the fast signal, `verify` is the trustworthy one.
+| category | patterns |
+|---|---|
+| encoding | `crlf` |
+| markup | `markup`, `ass-override`, `html-entity`, `drawing-junk` |
+| structure | `no-cues`, `webvtt-not-srt`, `empty-cue`, `duplicate-lines`, `multilingual-cue` |
+| timing | `bad-timing`, `overlap` |
+| size | `oversize`, `undersized` |
+| language | `language-mismatch`, `no-letters-cue` |
+| quality | `long-line`, `mostly-duplicate`, `unreadable` |
 
-| call | cost | what it answers |
+**Repaired by `normalize`** — reported in its `fixes` counters:
+
+| fix | what it does |
+|---|---|
+| `encoding` | rewrites a file whose bytes are wrong even when the text is clean (BOM, UTF‑16, cp1250) |
+| `crlf` | normalises line endings to `\n` |
+| `markup`, `ass-override`, `html-entity` | strips formatting that is not dialogue |
+| `drawing-junk`, `empty-cue` | drops cues that carry no text |
+| `duplicate-lines` | merges a line repeated in consecutive cues into one span |
+| `zero-duration`, `overlap` | gives empty cues a duration and clamps overlaps |
+| `long-line` | wraps over-long lines (never truncates) |
+
+`audit` is the fast signal; `verify` is the trustworthy one:
+
+| call | cost | answers |
 |---|---|---|
-| `audit PATH...` | one read per file | which files are malformed, and how |
+| `audit PATH…` | one read per file | which files are malformed, and how |
 | `verify SRC TGT` | two reads | did this translation actually happen |
 
-`--strict` adds the 1:1 cue-count and timing checks. Only use it for output produced in the same run:
-applied to legacy files (regrouped by other tools) it flags **63 % of good work**. That number is why
-the strict checks are opt-in and why it is a test in this repo.
+`--strict` adds 1:1 cue-count and timing checks. Use it only for output produced in the same run:
+against legacy files regrouped by other tools it flags the majority of good work. That number is why
+the strict checks are opt-in — and why it is a test in this repository.
+
+## Language agnostic
+
+Nothing assumes a language. Inputs are **detected from content**, a filename is only a hint, and the
+output language is the caller's choice.
+
+```bash
+# source language detected from the file; target handed in explicitly
+subtidy verify example.sr.srt example.en.srt --src-lang auto --tgt-lang en
+
+# cue-level differences, when counts alone are not enough
+subtidy verify example.en.srt example.hr.srt --diff
+```
+
+- **Detection** — writing system, length-weighted stop-word profiles and diacritic fingerprints.
+  Short fragments may honestly come back as `latin-unknown`; whole files are reliable.
+- **Mislabels** — `audit` reports `language-mismatch` when `example.en.srt` is not English, the class
+  of error that silently poisons a translation pipeline.
+- **Families** — mutually intelligible languages (for example the south-slavic group) are one family,
+  so a mislabel inside it is not reported as an error.
+- **Verification** — flags lines that still look like the source, and targets that never left it.
 
 ## Design rules
 
-Each one earned by a real incident:
+Each rule exists because skipping it caused damage somewhere:
 
-1. **Never delete dialogue.** Long lines are wrapped, never truncated.
+1. **Never delete dialogue.** Over-long lines are wrapped, never truncated.
 2. **Atomic writes.** Write beside the file, then `os.replace()` — a dropped network mount must never
    leave a half-written subtitle.
-3. **Backups on first change** (`.orig`), never overwritten after.
+3. **Backups on first change** (`.orig`), never overwritten afterwards.
 4. **Idempotent.** A second `normalize` changes nothing.
-5. **Lossless parsing.** Damaged cues are kept, not dropped: `audit` reports them, `normalize` repairs
-   them. Dropping them at parse time silently loses dialogue.
-6. **Conservative detection.** Vector paths need ≥6 numeric coordinates — a looser test ate captions
-   such as `CQ493.`.
+5. **Lossless parsing.** Damaged cues are kept, not dropped: `audit` reports them and `normalize`
+   repairs them. Dropping them at parse time silently loses dialogue.
+6. **Conservative detection.** A vector-path test needs several numeric coordinates, so captions that
+   merely look code-like (short alphanumeric codes) survive.
 7. **Two levels of verification.** Lenient checks hold for any pair; 1:1 checks are opt-in.
 8. **Read-only where it matters.** `audit` never writes; the service's `/normalize` defaults to dry run.
 
-## Why not Subtitle Edit / srt-linter / srtool
+## Why not Subtitle Edit, srt-linter or srtool
 
 | tool | covers | misses |
 |---|---|---|
-| [Subtitle Edit](https://github.com/subtitleedit/subtitleedit) (`seconv`) | ~380 formats, 39 fix rules | per-file; .NET/GUI-first; no inventory, no translation-aware verification |
+| [Subtitle Edit](https://github.com/subtitleedit/subtitleedit) (`seconv`) | ~380 formats, rule-based fixes | per-file; .NET/GUI-first; no inventory, no translation-aware verification |
 | [srt-linter](https://github.com/furtidev/srt-linter) | detects issues in one file | detect only, no repair, no scan |
-| [srtool](https://pypi.org/project/srtool-cli/) | shift/merge/clean one file | no backups policy, no verify |
-| [srtkit](https://www.npmjs.com/package/@srtkit/cli) | SDH/speaker-label cleaning | content filtering, not integrity |
-| Apify "Subtitle QC" | reading-speed compliance | paid per file, uploads media to a cloud |
+| [srtool](https://pypi.org/project/srtool-cli/) | shift/merge/clean one file | no backup policy, no verification |
+| [srtkit](https://www.npmjs.com/package/@srtkit/cli) | SDH / speaker-label cleaning | content filtering, not integrity |
+| hosted QC services | reading-speed compliance | paid per file, media leaves your machine |
 
-`subtidy` adds the missing axis: **library-scale triage plus paired source↔translation verification**,
-offline, dependency-free, safe by default.
+subtidy adds the missing axis: **library-scale triage plus paired source↔translation verification**,
+offline, dependency-free and safe by default.
 
 ## HTTP service
 
 ```console
-$ subtidy serve --root /media/tv --port 8765
+$ subtidy serve --root /library --port 8765
 ```
 
-```http
-GET  /health
-GET  /audit                       # summary of the configured roots
-GET  /audit?root=/media/tv        # summary of one root
-POST /normalize {"paths": [], "dry_run": true}
-POST /verify    {"src": "…", "target": "…", "strict": false}
-POST /split     {"max_cues": 2500, "dry_run": true}
-GET  /doctor                      # installation and root health
-```
+| endpoint | method | body |
+|---|---|---|
+| `/health` | GET | — |
+| `/doctor` | GET | — |
+| `/audit` | GET | `?root=PATH` optional |
+| `/normalize` | POST | `{"paths": [], "dry_run": true}` |
+| `/verify` | POST | `{"src": "…", "target": "…", "strict": false}` |
+| `/split` | POST | `{"max_cues": 2500, "dry_run": true}` |
+
+Mutating endpoints default to `dry_run: true`; unknown paths return `404`, bad input `400`.
 
 ## Development
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install coverage
 PYTHONPATH=src .venv/bin/python -m coverage run -m unittest discover -s tests
-.venv/bin/python -m coverage report      # gate: 95 %, actual: 100 %
+.venv/bin/python -m coverage report        # gate 95 % · actual 100 %
 ```
 
-No runtime dependencies, Python ≥ 3.10. CI runs the full suite plus the coverage gate on 3.10, 3.12
-and 3.13. Repo conventions for agents live in [AGENTS.md](AGENTS.md) and `.agents/`.
+No runtime dependencies, Python ≥ 3.10. CI runs the suite and the coverage gate on 3.10, 3.12 and
+3.13. Repository conventions for agents live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents/).
 
 ## License
 
-MIT
+MIT. The logo lives in [`assets/`](assets) — edit the SVG, re-render the PNG.

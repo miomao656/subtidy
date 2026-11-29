@@ -90,8 +90,13 @@ def normalize_file(path: Path, dry_run: bool = False, backup_suffix: str = ".ori
     raw = path.read_bytes()
     text = decode(raw)
     body, changed, before, after = normalize_text(text)
+    # BYTES: a file can decode to text that needs no edit while its bytes are still wrong (BOM,
+    # UTF-16, cp1250, bare CR). Those are exactly the files a player may refuse, so rewrite them.
+    # An empty file is left alone: rewriting it to a lone newline is noise, not a repair.
+    if before and raw != body.encode("utf-8"):
+        changed.add("encoding")
     outcome = Outcome(path=str(path), changed=sorted(changed), cues_before=before, cues_after=after)
-    if not changed or body == text:
+    if not changed or (body == text and "encoding" not in changed):
         return outcome
     if not dry_run:
         # OUTPUT_DIR mode: write a cleaned copy and never touch the original (and no backup to keep)

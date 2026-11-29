@@ -107,3 +107,35 @@ class DualLanguageTests(unittest.TestCase):
         self.assertEqual(after, 1)
         self.assertIn("Hello\nZdravo", body)
         self.assertIn("markup", changed)
+
+
+class EncodingRewriteTests(unittest.TestCase):
+    def test_bom_only_file_is_rewritten(self):
+        import pathlib, tempfile
+        from subtidy import normalize
+        body = "1\n00:00:01,000 --> 00:00:02,000\nLine one\n"
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "bom.en.srt"
+            p.write_bytes(b"\xef\xbb\xbf" + body.encode())
+            out = normalize.normalize_file(p)
+            self.assertIn("encoding", out.changed)
+            self.assertTrue(out.written)
+            self.assertFalse(p.read_bytes().startswith(b"\xef\xbb\xbf"))
+
+    def test_utf16_file_is_rewritten_as_utf8(self):
+        import pathlib, tempfile
+        from subtidy import normalize
+        body = "1\n00:00:01,000 --> 00:00:02,000\nLine one\n"
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "u16.en.srt"
+            p.write_bytes(body.encode("utf-16-le"))
+            normalize.normalize_file(p)
+            self.assertIn("Line one", p.read_text(encoding="utf-8"))
+
+    def test_clean_utf8_file_is_not_rewritten(self):
+        import pathlib, tempfile
+        from subtidy import normalize
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "ok.en.srt"
+            p.write_text("1\n00:00:01,000 --> 00:00:02,000\nLine one\n")
+            self.assertFalse(normalize.normalize_file(p).written)
