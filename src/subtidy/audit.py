@@ -33,9 +33,9 @@ def dual_language(cue) -> bool:
         return False
     fams = set()
     for line in lines:
-        lang, _conf = languages.detect(line)
-        if lang in ("unknown", "latin-unknown"):
-            continue
+        lang, conf = languages.detect(line)
+        if lang in ("unknown", "latin-unknown") or conf < 0.3:
+            continue                      # a four-word line is not evidence of a second language
         fams.add(languages.FAMILIES.get(lang, lang))
     return len(fams) > 1
 
@@ -51,9 +51,23 @@ class Report:
         return {"path": self.path, "cues": self.cues, "lang": self.lang, "issues": self.issues}
 
 
+# suffixes that are not languages, even when they look like one
+LABEL_FLAGS = {"sdh", "hi", "cc", "forced", "commentary", "comment", "default", "full", "dub",
+               "multisub", "multi", "signs", "songs", "karaoke", "alt", "orig", "v2", "v3"}
+
+
 def _hinted_lang(path: str) -> str | None:
+    """The language a filename claims, ignoring flags: "clip.en.sdh.srt" -> "en", not "sdh"."""
     parts = path.split(".") if path else []
-    return parts[-2].lower() if len(parts) >= 3 else None
+    # walk back from the last part before ".srt" and skip flag suffixes
+    for candidate in reversed(parts[1:-1]):
+        low = candidate.lower().split("-")[0]
+        if low in LABEL_FLAGS:
+            continue
+        if low in languages.NAMES or len(low) in (2, 3):
+            return low
+        return None
+    return None
 
 
 def audit_text(text: str, path: str = "") -> Report:

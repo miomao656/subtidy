@@ -139,3 +139,37 @@ class EncodingRewriteTests(unittest.TestCase):
             p = pathlib.Path(d) / "ok.en.srt"
             p.write_text("1\n00:00:01,000 --> 00:00:02,000\nLine one\n")
             self.assertFalse(normalize.normalize_file(p).written)
+
+
+class LabelFlagTests(unittest.TestCase):
+    """Filename suffixes that look like languages but are flags — "en.hi.srt" is hearing-impaired."""
+
+    def test_flag_suffixes_are_not_languages(self):
+        body = "".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\nI do not know what you are talking about, friend.\n\n"
+                       % (i, i % 60, (i + 1) % 60) for i in range(1, 25))
+        for name in ("clip.en.hi.srt", "clip.en.sdh.srt", "clip.en.cc.srt", "clip.en.forced.srt"):
+            rep = audit.audit_text(body, name)
+            self.assertNotIn("language-mismatch", rep.issues, name)
+            self.assertEqual(rep.lang, "en", name)
+
+    def test_flag_then_language_is_still_read(self):
+        body = "".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\nI do not know what you are talking about, friend.\n\n"
+                       % (i, i % 60, (i + 1) % 60) for i in range(1, 25))
+        self.assertEqual(audit.audit_text(body, "clip.sdh.en.srt").lang, "en")
+
+    def test_unknown_long_suffix_is_not_a_language(self):
+        # "clip.something.srt": a 9-letter suffix is a name, not a language code
+        self.assertIsNone(audit._hinted_lang("clip.something.srt"))
+
+    def test_region_code_reduces_to_language(self):
+        self.assertEqual(audit._hinted_lang("clip.pt-br.srt"), "pt")
+
+    def test_short_ambiguous_lines_are_not_dual_language(self):
+        # both lines are short and weakly detected: wrapping, not two languages
+        cue = srt.parse("1\n00:00:01,000 --> 00:00:02,000\nHi.\nOk.\n")[0]
+        self.assertFalse(audit.dual_language(cue))
+
+    def test_confident_dual_language_still_flagged(self):
+        cue = srt.parse("1\n00:00:01,000 --> 00:00:02,000\nI do not know what you are talking about, my friend.\n"
+                        "Не знам о чему говориш, пријатељу мој.\n")[0]
+        self.assertTrue(audit.dual_language(cue))
