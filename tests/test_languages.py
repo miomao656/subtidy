@@ -199,3 +199,23 @@ class UnverifiableLanguageTests(unittest.TestCase):
                        % (i, i % 60, (i + 1) % 60) for i in range(1, 25))
         # 'tlh' (Klingon) has no profile: reporting a mismatch would be a guess
         self.assertNotIn("language-mismatch", audit.audit_text(body, "clip.tlh.srt").issues)
+
+
+class LookLikePrecisionTests(unittest.TestCase):
+    """One matched stop word is coincidence: 'je' exists in French and in Croatian."""
+
+    FALSE_FRIENDS = [
+        ("Lako te je slomiti.", "fr"),
+        ("Ne vidim je!", "fr"),
+        ("Je li to Tao?", "fr"),
+        ("Ona je dio Vječnih,", "fr"),
+    ]
+
+    def test_croatian_lines_are_not_french(self):
+        for text, lang in self.FALSE_FRIENDS:
+            self.assertFalse(L.looks_like(text, lang), text)
+
+    def test_real_french_lines_are_french(self):
+        self.assertTrue(L.looks_like("Je ne sais pas si c'est vrai.", "fr"))
+        self.assertTrue(L.looks_like(
+            "Je ne savais pas que tu étais là, mais je suis content de te voir enfin.", "fr"))

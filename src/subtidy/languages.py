@@ -242,8 +242,11 @@ def looks_like(text: str, lang: str, threshold: float = 0.0) -> bool:
     tokens = WORD.findall(sample)
     if not tokens:
         return False
+    # SHORT_LINE: a short line used to be accepted on a single matched word, which flagged good
+    # Croatian lines such as "Ne vidim je!" as French because both languages use "je". One hit is
+    # coincidence; two hits in a line are evidence.
     hits = len(set(tokens) & prof["words"])
-    return hits >= 2 or (hits >= 1 and len(tokens) <= 4)
+    return hits >= 2
 
 
 # Human-readable names, because a prompt says "Translate from English to Croatian", not "en to hr".
