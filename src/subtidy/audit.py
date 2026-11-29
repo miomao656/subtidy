@@ -31,13 +31,18 @@ def dual_language(cue) -> bool:
     lines = [l for l in (cue.lines or []) if l.strip()]
     if len(lines) < 2:
         return False
-    fams = set()
+    # Two lines of one language that simply wrapped are the common case, not a dual-language cue.
+    # Only a different writing system, or two confident detections, count as evidence.
+    scripts = [languages.script_of(line) for line in lines]
+    if len(set(scripts)) > 1:
+        return True
+    families = set()
     for line in lines:
         lang, conf = languages.detect(line)
-        if lang in ("unknown", "latin-unknown") or conf < 0.3:
-            continue                      # a four-word line is not evidence of a second language
-        fams.add(languages.FAMILIES.get(lang, lang))
-    return len(fams) > 1
+        if lang in ("unknown", "latin-unknown") or conf < 0.6:
+            continue
+        families.add(languages.FAMILIES.get(lang, lang))
+    return len(families) > 1
 
 
 @dataclass
@@ -64,8 +69,8 @@ def _hinted_lang(path: str) -> str | None:
         low = candidate.lower().split("-")[0]
         if low in LABEL_FLAGS:
             continue
-        if low in languages.NAMES or len(low) in (2, 3):
-            return low
+        if low in languages.NAMES or low in languages.ISO3 or len(low) in (2, 3):
+            return languages.canonical(low)
         return None
     return None
 

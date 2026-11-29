@@ -140,3 +140,32 @@ class InventoryTests(unittest.TestCase):
         self.assertTrue(L.same_language("hr", "hr"))      # identical labels
         self.assertFalse(L.same_language("en", "hr"))
         self.assertFalse(L.same_language("", "hr"))
+
+
+class IsoCodeTests(unittest.TestCase):
+    def test_three_letter_codes_canonicalise(self):
+        self.assertEqual(L.canonical("eng"), "en")
+        self.assertEqual(L.canonical("hrv"), "hr")
+        self.assertEqual(L.canonical("cze"), "cs")
+        self.assertEqual(L.canonical("swe"), "sv")
+        self.assertEqual(L.canonical("pt-br"), "pt")
+        self.assertEqual(L.canonical("EN"), "en")
+        self.assertEqual(L.canonical("zzz"), "zzz")
+
+    def test_names_accept_three_letter_codes(self):
+        self.assertEqual(L.name("hrv"), "Croatian")
+        self.assertEqual(L.name("eng"), "English")
+
+
+class EvidenceThresholdTests(unittest.TestCase):
+    """A language needs real words: two one-letter particles once made Czech score as Portuguese."""
+
+    def test_particles_alone_are_not_evidence(self):
+        self.assertIn(L.detect("o a o a")[0], ("latin-unknown", "unknown"))
+
+    def test_czech_sentence_is_czech(self):
+        got, _ = L.detect("Nevím, o čem mluvíš, příteli, a už jdu.")
+        self.assertEqual(got, "cs")
+
+    def test_short_english_still_detected(self):
+        self.assertEqual(L.detect("I do not know what you are talking about.")[0], "en")

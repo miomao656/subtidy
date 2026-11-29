@@ -75,7 +75,8 @@ PROFILES: dict[str, dict] = {
                      "dziękuję", "dobrze", "ludzie", "czas", "nic", "tylko", "jeszcze"},
            "letters": "ąćęłńóśźż"},
     "cs": {"words": {"je", "se", "na", "to", "že", "jak", "ale", "co", "jsem", "jsi",
-                     "není", "tak", "pro", "který", "kde", "když", "už", "tady", "dobře"},
+                     "není", "tak", "pro", "který", "kde", "když", "už", "tady", "dobře",
+                     "nevím", "mluvíš", "příteli", "dělat", "teď", "prosím", "děkuji", "čem"},
            "letters": "ěščřžýáíéůúťďň"},
     "hu": {"words": {"a", "az", "és", "hogy", "nem", "is", "de", "van", "még", "csak",
                      "mint", "aki", "ami", "itt", "most", "nagyon", "kell", "lesz"},
@@ -164,12 +165,16 @@ def detect(text: str, hint: str | None = None) -> tuple[str, float]:
         if (prof.get("script") or "latin") != script:
             continue
         matched = token_set & prof["words"]
-        # length-weighted: "und" or "the" is evidence, a bare "i" or "o" is not
+        # length-weighted: "und" or "the" is evidence, a bare "i" or "o" is not.
+        # MIN_EVIDENCE: two one-letter particles ("o", "a") used to make Czech text score as
+        # Portuguese; a language needs either five characters of stop words or one 4+ letter word.
         weight = sum(len(w) ** 1.5 for w in matched)
         if not matched:
             continue
-        if len(matched) == 1 and max(len(w) for w in matched) < 4 and len(tokens) > 3:
-            continue                      # one short accidental word is not evidence
+        chars = sum(len(w) for w in matched)
+        longest = max(len(w) for w in matched)
+        if not (chars >= 5 or longest >= 4):
+            continue
         score = weight / max(sum(len(w) ** 1.5 for w in prof["words"]), 1.0)
         # a letter fingerprint needs to actually repeat: "i" alone made Dutch win English text
         own = [ch for ch in prof.get("letters", "") if not ch.isascii()]
@@ -236,11 +241,35 @@ NAMES = {
 }
 
 
+# Subtitle tooling writes three-letter codes (eng, hrv, cze); detection answers in two letters.
+ISO3 = {
+    "eng": "en", "hrv": "hr", "srp": "sr", "bos": "bs", "slv": "sl", "deu": "de", "ger": "de",
+    "fra": "fr", "fre": "fr", "spa": "es", "ita": "it", "por": "pt", "nld": "nl", "dut": "nl",
+    "pol": "pl", "ces": "cs", "cze": "cs", "slk": "sk", "slo": "sk", "hun": "hu", "ron": "ro",
+    "rum": "ro", "tur": "tr", "rus": "ru", "ukr": "uk", "bul": "bg", "ell": "el", "gre": "el",
+    "ara": "ar", "heb": "he", "jpn": "ja", "zho": "zh", "chi": "zh", "kor": "ko", "tha": "th",
+    "hin": "hi", "ind": "id", "msa": "ms", "may": "ms", "swe": "sv", "nor": "no", "dan": "da",
+    "fin": "fi", "isl": "is", "ice": "is", "cat": "ca", "eus": "eu", "baq": "eu", "glg": "gl",
+    "lit": "lt", "lav": "lv", "est": "et", "vie": "vi", "fas": "fa", "per": "fa", "urd": "ur",
+}
+
+
+def canonical(code: str) -> str:
+    """Normalise a language label to the two-letter form this package uses."""
+    low = (code or "").lower()
+    if low in NAMES:
+        return low
+    if low in ISO3:
+        return ISO3[low]
+    base = low.split("-")[0]
+    return ISO3.get(base, base)
+
+
 def name(code: str) -> str:
     """ISO code or a label -> a name safe to put in a prompt ("hr" -> "Croatian")."""
     if not code:
         return code
-    low = code.lower()
+    low = canonical(code)
     return NAMES.get(low, code)
 
 
