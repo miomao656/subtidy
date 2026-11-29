@@ -92,9 +92,15 @@ class FormatSniffTests(unittest.TestCase):
 
 class DualLanguageTests(unittest.TestCase):
     def test_dual_language_cue_flagged(self):
-        text_ = "".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\nHello there friend\nZdravo prijatelju\n\n"
-                        % (i, i % 60, (i + 1) % 60) for i in range(1, 25))
+        # Latin + Cyrillic: different writing systems, the case that breaks translation
+        text_ = "".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\nHello there, my friend\n"
+                        "Привет тебе, мой друг\n\n" % (i, i % 60, (i + 1) % 60) for i in range(1, 25))
         self.assertIn("multilingual-cue", audit.audit_text(text_, "x.en.srt").issues)
+
+    def test_latin_pair_is_deliberately_not_flagged(self):
+        text_ = "".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\nHello there, my friend\n"
+                        "Zdravo prijatelju moj\n\n" % (i, i % 60, (i + 1) % 60) for i in range(1, 25))
+        self.assertNotIn("multilingual-cue", audit.audit_text(text_, "x.en.srt").issues)
 
     def test_same_language_wrapped_cue_not_flagged(self):
         text_ = "".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\nHello there my friend,\nhow are you today\n\n"
@@ -167,6 +173,13 @@ class LabelFlagTests(unittest.TestCase):
     def test_short_ambiguous_lines_are_not_dual_language(self):
         # both lines are short and weakly detected: wrapping, not two languages
         cue = srt.parse("1\n00:00:01,000 --> 00:00:02,000\nHi.\nOk.\n")[0]
+        self.assertFalse(audit.dual_language(cue))
+
+    def test_latin_pair_is_not_flagged(self):
+        # English + Croatian on two lines cannot be told from wrapped text without a language
+        # model; being silent is better than flagging most of the library
+        cue = srt.parse("1\n00:00:01,000 --> 00:00:02,000\nI will not let you go alone tonight.\n"
+                        "Neću te pustiti da ideš sam večeras.\n")[0]
         self.assertFalse(audit.dual_language(cue))
 
     def test_confident_dual_language_still_flagged(self):

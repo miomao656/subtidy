@@ -31,18 +31,14 @@ def dual_language(cue) -> bool:
     lines = [l for l in (cue.lines or []) if l.strip()]
     if len(lines) < 2:
         return False
-    # Two lines of one language that simply wrapped are the common case, not a dual-language cue.
-    # Only a different writing system, or two confident detections, count as evidence.
+    # Wrapped text is the overwhelmingly common case, and per-line detection on a short fragment is
+    # unreliable (measured: six of six "multilingual" flags on a real library were false positives).
+    # So the only evidence trusted here is a different WRITING SYSTEM across the lines, which is both
+    # precise and the case that actually breaks translation (Latin + Cyrillic/CJK/Arabic cues).
+    # A Latin-script pair (for example English + Croatian dual subtitles) is not flagged: telling it
+    # apart from wrapped text needs a sentence-level language model, not a stop-word test.
     scripts = [languages.script_of(line) for line in lines]
-    if len(set(scripts)) > 1:
-        return True
-    families = set()
-    for line in lines:
-        lang, conf = languages.detect(line)
-        if lang in ("unknown", "latin-unknown") or conf < 0.6:
-            continue
-        families.add(languages.FAMILIES.get(lang, lang))
-    return len(families) > 1
+    return len(set(scripts)) > 1
 
 
 @dataclass
