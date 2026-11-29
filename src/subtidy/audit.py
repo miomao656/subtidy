@@ -100,7 +100,10 @@ def audit_text(text: str, path: str = "") -> Report:
     if any(dual_language(c) for c in cues): r.issues.append("multilingual-cue")
     hint = _hinted_lang(path)
     r.lang, _conf = languages.detect(text, hint=hint)
-    if hint and r.lang not in ("unknown", "latin-unknown"):
+    # HONEST_SCOPE: a language with no profile cannot be verified, so claiming a mismatch would be
+    # a guess. Report only what this package can actually check.
+    verifiable = hint in languages.PROFILES
+    if hint and verifiable and r.lang not in ("unknown", "latin-unknown"):
         fam = languages.FAMILIES
         same = r.lang == hint or (fam.get(r.lang) and fam.get(r.lang) == fam.get(hint))
         if not same:

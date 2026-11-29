@@ -1,6 +1,6 @@
 import pathlib, unittest
 
-from subtidy import languages as L
+from subtidy import audit, languages as L
 
 CASES = [
     ("The ship sails at dawn and you have the key.", "en"),
@@ -169,3 +169,33 @@ class EvidenceThresholdTests(unittest.TestCase):
 
     def test_short_english_still_detected(self):
         self.assertEqual(L.detect("I do not know what you are talking about.")[0], "en")
+
+
+class NewProfileTests(unittest.TestCase):
+    CASES = [
+        ("中文的一句字幕内容在这里", "zh"),
+        ("これは日本語の字幕です", "ja"),
+        ("Dette er en dansk sætning om noget", "da"),
+        ("Det här är en svensk mening", "sv"),
+        ("Tämä on suomalainen lause ja se on hyvä", "fi"),
+        ("Ini adalah kalimat bahasa Indonesia", "id"),
+        ("Nevím, o čem mluvíš, příteli, a už jdu.", "cs"),
+    ]
+
+    def test_profiles(self):
+        for text, want in self.CASES:
+            got, _ = L.detect(text)
+            same = got == want or (L.FAMILIES.get(got) and L.FAMILIES.get(got) == L.FAMILIES.get(want))
+            self.assertTrue(same, "%r -> %s (want %s)" % (text[:20], got, want))
+
+    def test_kana_share_decides_japanese_not_one_stray_char(self):
+        chinese_with_one_kana = "這是一個中文字幕測試內容" + "の"
+        self.assertEqual(L.detect(chinese_with_one_kana)[0], "zh")
+
+
+class UnverifiableLanguageTests(unittest.TestCase):
+    def test_no_mismatch_for_a_language_we_cannot_detect(self):
+        body = "".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\nVarje mening är en rad text.\n\n"
+                       % (i, i % 60, (i + 1) % 60) for i in range(1, 25))
+        # 'tlh' (Klingon) has no profile: reporting a mismatch would be a guess
+        self.assertNotIn("language-mismatch", audit.audit_text(body, "clip.tlh.srt").issues)

@@ -84,6 +84,20 @@ PROFILES: dict[str, dict] = {
     "ro": {"words": {"și", "să", "nu", "este", "un", "o", "care", "de", "la", "cu",
                      "în", "pe", "pentru", "dar", "mai", "din", "că", "sunt"},
            "letters": "ăâîșț"},
+    "da": {"words": {"og", "er", "ikke", "jeg", "det", "at", "en", "et", "du", "vi", "med",
+                     "for", "på", "har", "som", "men", "kan", "der", "til", "hvad",
+                     "om", "af", "jeg", "ikke", "når", "også", "meget", "godt", "den"},
+           "letters": "æøå"},
+    "sv": {"words": {"och", "är", "inte", "jag", "det", "att", "en", "ett", "du", "vi", "med",
+                     "för", "på", "har", "som", "men", "kan", "där", "till", "vad"},
+           "letters": "åäö"},
+    "fi": {"words": {"ja", "on", "ei", "että", "se", "minä", "sinä", "me", "te", "kanssa",
+                     "mutta", "kun", "niin", "ole", "olen", "mitä", "tämä", "hyvä"},
+           "letters": "äö"},
+    "id": {"words": {"yang", "dan", "di", "ini", "itu", "dengan", "untuk", "tidak", "dari",
+                     "saya", "kamu", "kami", "ada", "akan", "bisa", "apa", "sudah", "kita",
+                     "adalah", "bahasa", "orang", "tahu", "sini", "sana", "kalimat"},
+           "letters": ""},
     "tr": {"words": {"ve", "bir", "bu", "ne", "için", "ama", "çok", "daha", "gibi", "kadar",
                      "ben", "sen", "biz", "onlar", "değil", "var", "yok"},
            "letters": "ğışçöüİ"},
@@ -127,7 +141,9 @@ def script_of(text: str) -> str:
         return "latin"
     cjk = counts["kana"] + counts["han"]
     if cjk and cjk / letters >= 0.5:
-        return "kana" if counts["kana"] else "han"
+        # a Chinese file with a handful of kana is still Chinese: han must dominate to win
+        kana, han = counts["kana"], counts["han"]
+        return "kana" if (kana >= han or kana >= 2) and kana * 3 >= max(han, 1) else "han"
     best = max((k for k in counts if k not in ("kana", "han")), key=lambda k: counts[k], default=None)
     if best and counts[best] / letters >= 0.5:
         return best
@@ -173,7 +189,7 @@ def detect(text: str, hint: str | None = None) -> tuple[str, float]:
             continue
         chars = sum(len(w) for w in matched)
         longest = max(len(w) for w in matched)
-        if not (chars >= 5 or longest >= 4):
+        if not (chars >= 4 and (len(matched) >= 2 or longest >= 4)):
             continue
         score = weight / max(sum(len(w) ** 1.5 for w in prof["words"]), 1.0)
         # a letter fingerprint needs to actually repeat: "i" alone made Dutch win English text
