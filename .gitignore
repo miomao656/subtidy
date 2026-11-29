@@ -3,3 +3,7 @@ __pycache__/
 build/
 dist/
 *.egg-info/
+.coverage
+coverage.xml
+.subtidy.journal
+*.subtidy-tmp
