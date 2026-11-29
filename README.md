@@ -297,6 +297,21 @@ PYTHONPATH=src .venv/bin/python -m coverage run -m unittest discover -s tests
 No runtime dependencies, Python ≥ 3.10. CI runs the suite and the coverage gate on 3.10, 3.12 and
 3.13. Repository conventions for agents live in [AGENTS.md](AGENTS.md) and [`.agents/`](.agents/).
 
+## Stability
+
+`1.0.0` means the surface below will not break within the 1.x series:
+
+- **commands and flags** — long-form flags are stable; positionals keep their order
+- **exit codes** — `0` clean, `1` audit above `--fail-on` / lock held / doctor unhealthy,
+  `3` verify content problems, `4` verify structural problems
+- **pathology patterns** — new ones may be added, existing names will not be renamed or removed
+- **JSON report shape** — `files`, `files_with_issues`, `issue_counts`, and per-file
+  `path`/`cues`/`lang`/`issues`; keys may be added, existing meanings will not change
+- **HTTP endpoints** — `/health`, `/doctor`, `/audit`, `/normalize`, `/verify`, `/split`
+
+Anything that must change is announced one minor version ahead and removed only in a major.
+
 ## License
 
-MIT. The logo lives in [`assets/`](assets) — edit the SVG, re-render the PNG.
+MIT. The logo lives in [`assets/`](assets) — edit the SVG, re-render the PNG. Changes are listed in
+[CHANGELOG.md](CHANGELOG.md).

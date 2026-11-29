@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| package | `subtidy` (PyPI-ready, not published yet) |
+| package | `subtidy` **1.0.0** — stable surface promised for the 1.x series |
 | runtime | Python ≥ 3.10, **no runtime dependencies** |
 | entry points | `subtidy` console script (`subtidy.cli:main`), `python -m subtidy.cli` |
 | consumers | the homelab subtitle pipeline (`/usr/local/bin/subs-plan`), CI, humans |
@@ -26,6 +26,12 @@
 5. **Read-only commands.** Only `normalize`, `split` and the service's mutating endpoints write.
 6. **Stable public surface.** Pattern names and exit codes (0/1/3/4) are API for consumers.
 7. **100 % coverage** of `src/subtidy` (statements and branches).
+
+## Release state
+
+`1.0.0` is the first stable release: commands, flags, exit codes, pathology pattern names
+and the JSON report shape are frozen for 1.x (README §Stability). A change to any of them needs a
+minor deprecation cycle, not a patch.
 
 ## Gates
 
