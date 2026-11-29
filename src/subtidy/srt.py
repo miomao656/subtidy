@@ -74,4 +74,6 @@ def wrap_text(text: str, width: int = 84) -> str:
             first.append(w)
         else:
             second.append(w)
+    if not first:                    # one word wider than the limit: a word cannot be broken
+        return text
     return " ".join(first) + ("\n" + " ".join(second) if second else "")

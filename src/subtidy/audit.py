@@ -2,6 +2,7 @@
 from __future__ import annotations
 import re
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -54,11 +55,16 @@ def audit_file(path: Path) -> Report:
         return Report(path=str(path), issues=["unreadable"])
 
 
-def audit_paths(paths) -> dict:
+def audit_paths(paths, jobs: int = 1) -> dict:
+    """jobs > 1 is worth it on network mounts: the work is dominated by reading files."""
     files = []
     for p in map(Path, paths):
         files.extend([p] if p.is_file() else sorted(p.rglob("*.srt")))
-    reports = [audit_file(f) for f in files]
+    if jobs > 1 and len(files) > 1:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            reports = list(pool.map(audit_file, files))
+    else:
+        reports = [audit_file(f) for f in files]
     bad = [r for r in reports if r.issues]
     counts = Counter(i for r in bad for i in r.issues)
     return {"files": len(files), "files_with_issues": len(bad),

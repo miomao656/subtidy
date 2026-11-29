@@ -1,6 +1,7 @@
 """normalize: make a file safe to read, idempotently, without losing dialogue."""
 from __future__ import annotations
 import os
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -84,17 +85,25 @@ def normalize_file(path: Path, dry_run: bool = False, backup_suffix: str = ".ori
     return outcome
 
 
-def normalize_paths(paths, dry_run: bool = False) -> dict:
+def normalize_paths(paths, dry_run: bool = False, jobs: int = 1) -> dict:
     files = []
     for p in map(Path, paths):
         files.extend([p] if p.is_file() else sorted(p.rglob("*.srt")))
+
+    def one(f: Path):
+        try:
+            return normalize_file(f, dry_run=dry_run)
+        except OSError:
+            return None
+
+    if jobs > 1 and len(files) > 1:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            outcomes = [o for o in pool.map(one, files) if o is not None]
+    else:
+        outcomes = [o for o in (one(f) for f in files) if o is not None]
     counts: dict[str, int] = {}
     changed = 0
-    for f in files:
-        try:
-            o = normalize_file(f, dry_run=dry_run)
-        except OSError:
-            continue
+    for o in outcomes:
         if o.changed:
             changed += 1
             for c in o.changed:

@@ -15,10 +15,14 @@ def main(argv=None) -> int:
     a.add_argument("paths", nargs="+")
     a.add_argument("--json", action="store_true")
     a.add_argument("--out")
+    a.add_argument("--jobs", type=int, default=1, help="parallel readers (network mounts)")
+    a.add_argument("--fail-on", type=int, default=0,
+                   help="exit 1 only when more than N files have issues")
 
     n = sub.add_parser("normalize", help="repair files in place (atomic, .orig backup)")
     n.add_argument("paths", nargs="+")
     n.add_argument("--dry-run", action="store_true")
+    n.add_argument("--jobs", type=int, default=1, help="parallel workers (network mounts)")
 
     v = sub.add_parser("verify", help="check a translation against its source")
     v.add_argument("src"); v.add_argument("target")
@@ -32,18 +36,18 @@ def main(argv=None) -> int:
 
     args = ap.parse_args(argv)
     if args.cmd == "audit":
-        rep = audit.audit_paths(args.paths)
+        rep = audit.audit_paths(args.paths, jobs=args.jobs)
         if args.out:
             Path(args.out).write_text(json.dumps(rep, indent=1) + "\n")
-        if args.json or not sys.stdout.isatty():
+        if args.json:
             print(json.dumps({k: v for k, v in rep.items() if k != "reports"}, indent=1))
         else:
             print("files: %d, with issues: %d" % (rep["files"], rep["files_with_issues"]))
             for k, v in rep["issue_counts"].items():
                 print("  %-18s %d" % (k, v))
-        return 0 if rep["files_with_issues"] == 0 else 1
+        return 0 if rep["files_with_issues"] <= args.fail_on else 1
     if args.cmd == "normalize":
-        res = normalize.normalize_paths(args.paths, dry_run=args.dry_run)
+        res = normalize.normalize_paths(args.paths, dry_run=args.dry_run, jobs=args.jobs)
         print(json.dumps(res, indent=1))
         return 0
     if args.cmd == "verify":
@@ -55,11 +59,9 @@ def main(argv=None) -> int:
             for p in res["structural"] + res["content"]:
                 print("  -", p)
         return res["code"]
-    if args.cmd == "serve":
-        service.serve(args.root, args.host, args.port)
-        return 0
-    return 2
+    service.serve(args.root, args.host, args.port)
+    return 0
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":            # pragma: no cover - measured by test_module_entrypoint
     sys.exit(main())

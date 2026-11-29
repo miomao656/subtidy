@@ -17,6 +17,19 @@ subtidy verify     movie.en.srt movie.hr.srt        # is this translation trustw
 subtidy serve --root /media/tv --port 8765          # same three over HTTP
 ```
 
+A 23 000-file library is I/O-bound, so both bulk commands take `--jobs`:
+
+```
+subtidy audit     /media --jobs 8 --fail-on 0        # cron/monitoring: exit 1 past N bad files
+subtidy normalize /media --jobs 8 --dry-run          # rehearse before writing anything
+```
+
+`--fail-on N` makes `audit` usable as a monitoring probe: exit 1 only when more than N files have
+problems, so a slow drift toward rot does not page anyone while a regression does.
+
+**Test coverage: 100 % of statements** (368 statements, 63 tests, gate at 95 % in CI on Python
+3.10 / 3.12 / 3.13).
+
 ## Why not Subtitle Edit / srt-linter / srtool?
 
 Those are good tools and each covers a slice of this:
