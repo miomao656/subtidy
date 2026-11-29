@@ -41,11 +41,17 @@ git tag -a vX.Y.Z -m "subtidy X.Y.Z"
 git push origin main --tags
 ```
 
-## 5. Publish
+## 5. Publish (no package index)
 
-`.github/workflows/publish.yml` runs on a published release using PyPI trusted publishing
-(environment `pypi`, no token in the repo). Create the GitHub release from the tag; the workflow builds
-`sdist` + `wheel` and uploads.
+`.github/workflows/publish.yml` runs on a published release: it builds `sdist` + `wheel`, writes
+`SHA256SUMS.txt`, and attaches all three to the GitHub release with `gh release upload`. There is
+deliberately **no PyPI step** — distribution is the release asset, installed with
+
+```bash
+pip install https://github.com/miomao656/subtidy/releases/download/vX.Y.Z/subtidy-X.Y.Z-py3-none-any.whl
+```
+
+Create the release from the tag; verify the workflow went green and the three assets are present.
 
 ## 6. After
 

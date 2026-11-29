@@ -56,10 +56,26 @@ files: 12480, with issues: 9214
 
 ## Install
 
+No package index, no account. Three ways, pick one:
+
 ```bash
-pip install .                     # from a clone of this repository
-# or run it without installing anything
+# 1. straight from the GitHub release asset (add @v1.0.0 to pin)
+pip install https://github.com/miomao656/subtidy/releases/download/v1.0.0/subtidy-1.0.0-py3-none-any.whl
+
+# 2. from the git tag
+pip install "git+https://github.com/miomao656/subtidy.git@v1.0.0"
+
+# 3. from a clone, without installing anything
+git clone https://github.com/miomao656/subtidy && cd subtidy
 PYTHONPATH=src python3 -m subtidy.cli --version
+```
+
+Every release publishes `subtidy-X.Y.Z-py3-none-any.whl`, `subtidy-X.Y.Z.tar.gz` and `SHA256SUMS.txt`
+as release assets, so a mirror or an offline host can verify what it installs:
+
+```bash
+curl -LO https://github.com/miomao656/subtidy/releases/download/v1.0.0/SHA256SUMS.txt
+sha256sum -c SHA256SUMS.txt
 ```
 
 Check that the installation can do its job:
