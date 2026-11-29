@@ -24,7 +24,8 @@ class CliTests(unittest.TestCase):
     def test_audit_clean_dir_exits_zero(self):
         with tempfile.TemporaryDirectory() as d:
             p = pathlib.Path(d) / "ok.srt"
-            p.write_text("1\n00:00:01,000 --> 00:00:02,000\nZdravo.\n")
+            p.write_text("".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\nZdravo.\n\n"
+                                 % (i, i % 60, (i + 1) % 60) for i in range(1, 30)))
             code, out, _ = run("audit", d)
             self.assertEqual(code, 0)
             self.assertIn("files: 1", out)
