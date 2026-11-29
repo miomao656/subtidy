@@ -44,6 +44,7 @@ def audit_text(text: str, path: str = "") -> Report:
     if any(not clean_text(b) for b in bodies): r.issues.append("empty-cue")
     if any(not any(ch.isalpha() for ch in b) for b in bodies): r.issues.append("no-letters-cue")
     if len(cues) > 2500: r.issues.append("oversize")
+    if len(cues) < 20: r.issues.append("undersized")     # stub/trailer file, not a real subtitle
     if len({b.strip() for b in bodies if b.strip()}) < len(cues) / 2:
         r.issues.append("mostly-duplicate")
     zero = sum(1 for c in cues if c.end < c.start)

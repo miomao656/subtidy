@@ -137,3 +137,16 @@ class VerifyTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UndersizedTests(unittest.TestCase):
+    def test_stub_file_is_flagged(self):
+        from subtidy import audit
+        stub = "1\n00:00:01,000 --> 00:00:02,000\nHi.\n"
+        self.assertIn("undersized", audit.audit_text(stub, "x").issues)
+
+    def test_normal_file_is_not_flagged(self):
+        from subtidy import audit
+        block = "".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\nLine.\n\n" % (i, i % 60, (i + 1) % 60)
+                        for i in range(1, 30))
+        self.assertNotIn("undersized", audit.audit_text(block, "x").issues)
