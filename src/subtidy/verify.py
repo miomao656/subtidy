@@ -9,20 +9,21 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from . import srt
+from . import languages, srt
 from .text import decode
 
-EN_STOPWORDS = {"the", "and", "you", "that", "with", "have", "this", "what", "from", "your",
-                "they", "would", "there", "about", "which", "when", "them", "were", "been",
-                "could", "should", "don't", "isn't", "wasn't"}
+def _hint(path: Path) -> str | None:
+    """".hr.srt" -> "hr": the language the filename claims."""
+    parts = path.name.split(".")
+    return parts[-2].lower() if len(parts) >= 3 else None
 
 
-def _words(text: str) -> set[str]:
-    return set(re.findall(r"[a-z']+", text.lower()))
-
-
-def verify(src: Path, target: Path, strict: bool = False) -> dict:
+def verify(src: Path, target: Path, strict: bool = False,
+           src_lang: str | None = None, tgt_lang: str | None = None) -> dict:
+    """src_lang / tgt_lang accept "auto" (detect from the files) or an ISO code."""
     problems: dict[str, list[str]] = {"structural": [], "content": []}
+    want_src: str | None = None if (src_lang in (None, "auto")) else src_lang
+    detected_tgt = ""
     if not target.exists():
         problems["structural"].append("target missing")
     if target.with_name(target.name + ".incomplete").exists():
@@ -30,15 +31,26 @@ def verify(src: Path, target: Path, strict: bool = False) -> dict:
     if target.exists():
         a = srt.parse(decode(src.read_bytes())) if src.exists() else []
         b = srt.parse(decode(target.read_bytes()))
+        src_text = decode(src.read_bytes()) if src.exists() else ""
+        target_text = decode(target.read_bytes()) if target.exists() else ""
+        want_tgt = None if (tgt_lang in (None, "auto")) else tgt_lang
+        if not want_src:
+            want_src = languages.detect(src_text, hint=_hint(src))[0] if src_text else None
+        detected_tgt, _conf = languages.detect(target_text, hint=want_tgt or _hint(target))
+        fam = languages.FAMILIES
+        if want_src and (detected_tgt == want_src or
+                         (fam.get(detected_tgt) and fam.get(detected_tgt) == fam.get(want_src))):
+            problems["content"].append("target still looks like %s, not a translation" % want_src)
         if not b:
             problems["content"].append("no cues in target")
         else:
             empty = sum(1 for c in b if not c.text.strip())
             if empty:
                 problems["content"].append("%d empty cue(s)" % empty)
-            english = sum(1 for c in b if len(EN_STOPWORDS & _words(c.text)) >= 2)
-            if english > max(3, len(b) // 50):
-                problems["content"].append("%d line(s) look untranslated" % english)
+            if want_src:
+                untouched = sum(1 for c in b if languages.looks_like(c.text, want_src))
+                if untouched > max(3, len(b) // 50):
+                    problems["content"].append("%d line(s) still look like %s" % (untouched, want_src))
             if strict and a:
                 if len(a) != len(b):
                     problems["content"].append("cue count %d != source %d" % (len(b), len(a)))
@@ -48,4 +60,5 @@ def verify(src: Path, target: Path, strict: bool = False) -> dict:
     code = 0 if not problems["structural"] and not problems["content"] else (
         4 if problems["structural"] else 3)
     return {"src": str(src), "target": str(target), "strict": strict,
+            "src_lang": want_src, "target_lang": detected_tgt,
             "ok": code == 0, "code": code, **problems}

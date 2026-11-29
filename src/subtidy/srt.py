@@ -77,3 +77,14 @@ def wrap_text(text: str, width: int = 84) -> str:
     if not first:                    # one word wider than the limit: a word cannot be broken
         return text
     return " ".join(first) + ("\n" + " ".join(second) if second else "")
+
+
+def split(cues: list[Cue], max_cues: int) -> list[list[Cue]]:
+    """Split a cue list into chunks of at most max_cues, keeping index/timing intact.
+
+    Exists because a 2 700-cue file is refused by most pipelines (including ours); splitting it is
+    better than silently skipping it for years.
+    """
+    if max_cues <= 0:
+        raise ValueError("max_cues must be positive")
+    return [cues[i:i + max_cues] for i in range(0, len(cues), max_cues)]

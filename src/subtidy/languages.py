@@ -1,0 +1,220 @@
+"""Language identity: detect what a subtitle actually is, and what a translation should look like.
+
+Zero dependencies. Two signals decide the answer:
+
+  * the writing system (Latin, Cyrillic, Arabic, Hebrew, Greek, CJK, Hangul, Thai, Devanagari)
+  * for Latin, the frequency of a small highly-frequent-word profile plus a diacritic fingerprint
+
+That is enough to answer the two questions a library needs — "what language is this file really?"
+and "did the translation actually happen?" — without shipping a model or calling a network service.
+"""
+from __future__ import annotations
+import re
+import unicodedata
+
+# writing systems, checked by code point range before any word scoring
+SCRIPTS = [
+    ("cyrillic", r"[\u0400-\u04FF]"),
+    ("greek", r"[\u0370-\u03FF]"),
+    ("arabic", r"[\u0600-\u06FF\u0750-\u077F]"),
+    ("hebrew", r"[\u0590-\u05FF]"),
+    ("hangul", r"[\uAC00-\uD7AF\u1100-\u11FF]"),
+    ("kana", r"[\u3040-\u30FF]"),
+    ("han", r"[\u4E00-\u9FFF\u3400-\u4DBF]"),
+    ("thai", r"[\u0E00-\u0E7F]"),
+    ("devanagari", r"[\u0900-\u097F]"),
+]
+
+# One profile per language: stop words, plus letters that are characteristic of it.
+PROFILES: dict[str, dict] = {
+    "en": {"words": {"the", "and", "you", "that", "with", "have", "this", "what", "from", "your",
+                     "they", "would", "there", "about", "which", "when", "them", "were", "been",
+                     "don't", "isn't", "wasn't", "could", "should", "into", "just", "like"},
+           "letters": ""},
+    "hr": {"words": {"je", "sam", "nije", "što", "kako", "sve", "sada", "ali", "smo", "će",
+                     "nema", "ima", "ovo", "toga", "koji", "koja", "gdje", "jer", "bio", "bila", "zašto",
+                     "nisi", "nemaš", "želim", "znaš", "misliš", "govoriš", "gledaj", "ovdje", "tamo",
+                     "samo", "više", "možda", "molim", "hvala", "dobro", "loše", "ljudi", "vrijeme"},
+           "letters": "čćžšđ"},
+    "sr": {"words": {"je", "sam", "nije", "šta", "kako", "sve", "sada", "ali", "smo", "će",
+                     "nema", "ima", "ovo", "toga", "koji", "koja", "gde", "jer", "bio", "bila", "zašto"},
+           "letters": "čćžšđђћџљњ"},
+    "bs": {"words": {"je", "sam", "nije", "šta", "kako", "sve", "sada", "ali", "smo", "će",
+                     "nema", "ima", "ovo", "toga", "koji", "koja", "gdje", "jer", "bio", "bila"},
+           "letters": "čćžšđ"},
+    "sl": {"words": {"je", "sem", "ni", "kaj", "vse", "zdaj", "ampak", "smo", "bo", "tudi",
+                     "lahko", "tako", "ko", "ki", "kje"},
+           "letters": "čšž"},
+    "de": {"words": {"der", "die", "das", "und", "ist", "nicht", "ich", "du", "wir", "sie",
+                     "mit", "für", "auf", "ein", "eine", "auch", "aber", "dass", "wie", "wenn"},
+           "letters": "äöüß"},
+    "fr": {"words": {"le", "la", "les", "et", "est", "que", "qui", "dans", "pour", "pas",
+                     "vous", "nous", "avec", "sur", "mais", "comme", "tout", "plus", "je", "il"},
+           "letters": "àâçéèêëîïôùûüÿœ"},
+    "es": {"words": {"el", "la", "los", "las", "que", "de", "en", "y", "es", "un", "una",
+                     "por", "con", "para", "no", "se", "su", "al", "como", "más", "pero"},
+           "letters": "ñáéíóúü"},
+    "it": {"words": {"il", "la", "che", "di", "e", "un", "una", "per", "con", "non", "sono",
+                     "mi", "si", "come", "più", "ma", "questo", "quella", "anche", "della"},
+           "letters": "àèéìòù"},
+    "pt": {"words": {"o", "a", "os", "as", "que", "de", "em", "e", "é", "um", "uma", "para",
+                     "com", "não", "se", "por", "mais", "como", "mas", "muito"},
+           "letters": "ãõçáâéêíóôú"},
+    "nl": {"words": {"de", "het", "een", "en", "van", "ik", "je", "niet", "dat", "is",
+                     "op", "met", "voor", "zijn", "maar", "ook", "als", "wat", "we", "hier"},
+           "letters": "", "digraphs": ("ij",),
+           "words2": set()},
+    "pl": {"words": {"nie", "jest", "się", "tak", "jak", "ale", "co", "ja", "ty", "my",
+                     "na", "do", "z", "w", "że", "to", "dla", "już", "bardzo", "może",
+                     "wiem", "chcę", "masz", "jestem", "jesteś", "tutaj", "teraz", "proszę",
+                     "dziękuję", "dobrze", "ludzie", "czas", "nic", "tylko", "jeszcze"},
+           "letters": "ąćęłńóśźż"},
+    "cs": {"words": {"je", "se", "na", "to", "že", "jak", "ale", "co", "jsem", "jsi",
+                     "není", "tak", "pro", "který", "kde", "když", "už", "tady", "dobře"},
+           "letters": "ěščřžýáíéůúťďň"},
+    "hu": {"words": {"a", "az", "és", "hogy", "nem", "is", "de", "van", "még", "csak",
+                     "mint", "aki", "ami", "itt", "most", "nagyon", "kell", "lesz"},
+           "letters": "áéíóöőúüű"},
+    "ro": {"words": {"și", "să", "nu", "este", "un", "o", "care", "de", "la", "cu",
+                     "în", "pe", "pentru", "dar", "mai", "din", "că", "sunt"},
+           "letters": "ăâîșț"},
+    "tr": {"words": {"ve", "bir", "bu", "ne", "için", "ama", "çok", "daha", "gibi", "kadar",
+                     "ben", "sen", "biz", "onlar", "değil", "var", "yok"},
+           "letters": "ğışçöüİ"},
+    "ru": {"words": {"и", "в", "не", "на", "что", "это", "ты", "мы", "он", "она",
+                     "как", "но", "же", "для", "всё", "если", "уже", "там"},
+           "letters": "", "script": "cyrillic"},
+    "uk": {"words": {"і", "в", "не", "на", "що", "це", "ти", "ми", "він", "вона",
+                     "як", "але", "для", "все", "якщо", "вже", "там", "є"},
+           "letters": "іїєґ", "script": "cyrillic"},
+    "bg": {"words": {"и", "в", "не", "на", "че", "това", "ти", "ние", "той", "тя",
+                     "как", "но", "за", "всичко", "ако", "вече", "там"},
+           "letters": "ъщ", "script": "cyrillic"},
+    "el": {"words": {"και", "το", "να", "είναι", "που", "δεν", "με", "για", "αυτό", "αλλά"},
+           "letters": "", "script": "greek"},
+    "ar": {"words": {"و", "في", "من", "على", "أن", "هو", "هي", "لا", "ما", "هذا", "مع"},
+           "letters": "", "script": "arabic"},
+    "he": {"words": {"של", "את", "זה", "לא", "עם", "הוא", "היא", "אני", "על", "כל"},
+           "letters": "", "script": "hebrew"},
+    "ja": {"words": set(), "letters": "", "script": "kana"},
+    "zh": {"words": set(), "letters": "", "script": "han"},
+    "ko": {"words": set(), "letters": "", "script": "hangul"},
+    "th": {"words": set(), "letters": "", "script": "thai"},
+    "hi": {"words": set(), "letters": "", "script": "devanagari"},
+}
+
+# Languages close enough that a mislabel between them is not worth reporting.
+FAMILIES = {"hr": "south-slavic", "bs": "south-slavic", "sr": "south-slavic",
+            "no": "nordic", "da": "nordic", "sv": "nordic"}
+
+SCRIPT_LANG = {"kana": "ja", "han": "zh", "hangul": "ko", "thai": "th",
+               "devanagari": "hi", "hebrew": "he", "arabic": "ar", "greek": "el"}
+
+WORD = re.compile(r"[^\W\d_']+", re.UNICODE)
+
+
+def script_of(text: str) -> str:
+    """Dominant writing system: a script must own half the letters, not merely appear."""
+    counts = {name: len(re.findall(pat, text)) for name, pat in SCRIPTS}
+    letters = sum(ch.isalpha() for ch in text)
+    if letters == 0:
+        return "latin"
+    cjk = counts["kana"] + counts["han"]
+    if cjk and cjk / letters >= 0.5:
+        return "kana" if counts["kana"] else "han"
+    best = max((k for k in counts if k not in ("kana", "han")), key=lambda k: counts[k], default=None)
+    if best and counts[best] / letters >= 0.5:
+        return best
+    return "latin"
+
+
+def _normalise(text: str) -> str:
+    return unicodedata.normalize("NFC", text.lower())
+
+
+def detect(text: str, hint: str | None = None) -> tuple[str, float]:
+    """Return (language, confidence 0..1).
+
+    `hint` is the language a filename claims (".hr.srt" -> "hr"). It only breaks ties inside a
+    family: it can never turn German text into Croatian.
+    """
+    if not text.strip():
+        return ("unknown", 0.0)
+    sample = _normalise(text)
+    script = script_of(sample)
+    if script in SCRIPT_LANG:
+        return (SCRIPT_LANG[script], 0.9)
+    tokens = WORD.findall(sample)
+    if not tokens:
+        return ("unknown", 0.0)
+    token_set = set(tokens)
+    if script == "cyrillic":
+        cyr = _cyrillic_family(sample)
+        if cyr:
+            return (cyr, 0.85)
+    scores: dict[str, float] = {}
+    for lang, prof in PROFILES.items():
+        # score only profiles written in the script we actually found: comparing a Latin profile
+        # against Cyrillic text can only produce noise
+        if (prof.get("script") or "latin") != script:
+            continue
+        matched = token_set & prof["words"]
+        # length-weighted: "und" or "the" is evidence, a bare "i" or "o" is not
+        weight = sum(len(w) ** 1.5 for w in matched)
+        if not matched:
+            continue
+        if len(matched) == 1 and max(len(w) for w in matched) < 4 and len(tokens) > 3:
+            continue                      # one short accidental word is not evidence
+        score = weight / max(sum(len(w) ** 1.5 for w in prof["words"]), 1.0)
+        # a letter fingerprint needs to actually repeat: "i" alone made Dutch win English text
+        own = [ch for ch in prof.get("letters", "") if not ch.isascii()]
+        if own and sum(sample.count(ch) for ch in own) >= 2:
+            score += 0.15
+        if any(dg in sample for dg in prof.get("digraphs", ())):
+            score += 0.10
+        scores[lang] = score
+    scores = {k: v for k, v in scores.items() if v > 0}
+    if not scores:
+        return ("latin-unknown", 0.1)
+    ranked = sorted(scores.items(), key=lambda kv: kv[1], reverse=True)
+    if hint and hint in scores:
+        family = FAMILIES.get(hint)
+        same = [l for l, sc in ranked if l == hint or (family and FAMILIES.get(l) == family)]
+        if same and ranked[0][1] - scores[same[0]] < 0.15 * max(ranked[0][1], 1e-6):
+            ranked = [(same[0], scores[same[0]])] + [kv for kv in ranked if kv[0] != same[0]]
+    best, best_score = ranked[0]
+    runner = ranked[1][1] if len(ranked) > 1 else 0.0
+    confidence = min(1.0, (best_score - runner) / max(best_score, 1e-6) + min(best_score, 1))
+    return (best, round(confidence, 3))
+
+
+def _cyrillic_family(sample: str) -> str | None:
+    """ru / uk / bg / sr share one alphabet; their distinctive letters decide."""
+    if any(ch in sample for ch in "ђћџљњјѕѓќ"):
+        return "sr"
+    if any(ch in sample for ch in "іїєґ"):
+        return "uk"
+    if any(ch in sample for ch in "ыэё"):
+        return "ru"
+    if sample.count("ъ") >= 2 or "ъ" in sample.split():
+        return "bg"
+    return None
+
+
+def expected_script(lang: str) -> str:
+    return PROFILES.get(lang, {}).get("script") or "latin"
+
+
+def looks_like(text: str, lang: str, threshold: float = 0.0) -> bool:
+    """Is this line plausibly in `lang`? Used to spot lines a translation never touched."""
+    prof = PROFILES.get(lang)
+    if not prof:
+        return False
+    sample = _normalise(text)
+    if prof.get("script") and script_of(sample) != prof["script"]:
+        return False
+    tokens = WORD.findall(sample)
+    if not tokens:
+        return False
+    hits = len(set(tokens) & prof["words"])
+    return hits >= 2 or (hits >= 1 and len(tokens) <= 4)

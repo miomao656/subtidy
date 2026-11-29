@@ -114,7 +114,7 @@ class VerifyTests(unittest.TestCase):
             src.write_text(block); tgt.write_text(block)
             res = verify.verify(src, tgt)
             self.assertFalse(res["ok"])
-            self.assertTrue(any("untranslated" in p for p in res["content"]))
+            self.assertTrue(any("look like" in p or "still" in p for p in res["content"]), res)
 
     def test_legacy_regrouped_pair_passes_lenient_fails_strict(self):
         with tempfile.TemporaryDirectory() as d:

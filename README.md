@@ -14,7 +14,8 @@ library, repairs what can be repaired safely, and verifies translations against 
 subtidy audit      /media/tv /media/movies          # classify everything, change nothing
 subtidy normalize  /media/tv /media/movies          # repair in place, .orig backups, atomic writes
 subtidy verify     movie.en.srt movie.hr.srt        # is this translation trustworthy?
-subtidy serve --root /media/tv --port 8765          # same three over HTTP
+subtidy split      /media/tv --max-cues 2500        # break files a pipeline refuses
+subtidy serve --root /media/tv --port 8765          # the same over HTTP
 ```
 
 A 23 000-file library is I/O-bound, so both bulk commands take `--jobs`:
@@ -27,8 +28,14 @@ subtidy normalize /media --jobs 8 --dry-run          # rehearse before writing a
 `--fail-on N` makes `audit` usable as a monitoring probe: exit 1 only when more than N files have
 problems, so a slow drift toward rot does not page anyone while a regression does.
 
-**Test coverage: 100 % of statements** (368 statements, 63 tests, gate at 95 % in CI on Python
-3.10 / 3.12 / 3.13).
+Long runs are resumable and safe to double-start:
+
+```
+subtidy normalize /media --jobs 8 --journal .subtidy.journal --lock .subtidy.lock
+```
+
+**Test coverage: 100 % of statements and 100 % of branches** (607 statements, 220 branches,
+118 tests, gate at 95 % in CI on Python 3.10 / 3.12 / 3.13).
 
 ## Why not Subtitle Edit / srt-linter / srtool?
 
@@ -59,6 +66,29 @@ offline, dependency-free (stdlib only), safe by default.
    the same run — applied to legacy files they flag 63 % of good work.
 7. **Read-only by default where it matters.** `audit` never writes; `serve`'s `/normalize` defaults
    to `dry_run: true`.
+
+## Language agnostic by design
+
+The library never assumes a language. Three behaviours follow from that:
+
+1. **Input is detected, not declared.** `languages.detect()` identifies the writing system and, for
+   Latin script, weights a stop-word profile per language (length-weighted, so a stray `i` proves
+   nothing) plus a diacritic fingerprint. Measured on the real library: **180/180 files** detected
+   correctly across `.en` / `.hr` / `.sr`, with no filename hint.
+2. **A filename is only a hint.** `audit` reports each file's detected language and raises
+   `language-mismatch` when a `.en.srt` is actually Croatian — the class of error that silently
+   poisons a translation pipeline.
+3. **Verification is source-aware.** `verify` learns the source language (or takes `--src-lang`) and
+   flags lines that still look like the source, plus targets that never left it. Nothing is
+   English-hardcoded.
+
+Output languages are the user's choice: the tool never decides what to translate into; the pipeline
+around it does (`translate-srt LANG ...`). Near-identical languages (hr/bs/sr) are one *family*, so a
+mislabel inside it is not reported as an error.
+
+```
+subtidy verify movie.sr.srt movie.en.srt --src-lang auto --tgt-lang en --strict
+```
 
 ## What it detects
 

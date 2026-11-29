@@ -4,7 +4,7 @@ import json
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import __version__, audit, normalize, verify
+from . import __version__, audit, normalize, split, verify
 
 ROOTS: list[Path] = []
 
@@ -49,7 +49,14 @@ class Handler(BaseHTTPRequestHandler):
             src, tgt = body.get("src"), body.get("target")
             if not src or not tgt:
                 return self._send(400, {"error": "src and target required"})
-            return self._send(200, verify.verify(Path(src), Path(tgt), strict=bool(body.get("strict"))))
+            return self._send(200, verify.verify(Path(src), Path(tgt), strict=bool(body.get("strict")),
+                                                 src_lang=body.get("src_lang", "auto"),
+                                                 tgt_lang=body.get("tgt_lang", "auto")))
+        if self.path == "/split":
+            paths = body.get("paths") or [str(r) for r in ROOTS]
+            res = split.split_paths(paths, max_cues=int(body.get("max_cues", 2500)),
+                                    dry_run=bool(body.get("dry_run", True)))
+            return self._send(200, {k: v for k, v in res.items() if k != "results"})
         return self._send(404, {"error": "unknown path"})
 
     def _paths_from(self, query: str):

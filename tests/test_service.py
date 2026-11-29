@@ -61,10 +61,19 @@ class ServiceTests(unittest.TestCase):
         self.assertTrue(body["dry_run"])
 
     def test_verify_endpoint(self):
-        code, body = _call(self.base + "/verify",
-                           {"src": str(FX / "markup.srt"), "target": str(FX / "markup.srt")})
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            src = pathlib.Path(d) / "s.en.srt"; tgt = pathlib.Path(d) / "s.hr.srt"
+            src.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello there.\n")
+            tgt.write_text("1\n00:00:01,000 --> 00:00:02,000\nZdravo.\n")
+            code, body = _call(self.base + "/verify", {"src": str(src), "target": str(tgt)})
+            self.assertEqual(code, 200)
+            self.assertTrue(body["ok"], body)
+
+    def test_split_endpoint(self):
+        code, body = _call(self.base + "/split", {"max_cues": 1, "dry_run": True})
         self.assertEqual(code, 200)
-        self.assertTrue(body["ok"])
+        self.assertIn("split", body)
 
     def test_verify_requires_fields(self):
         code, _ = _call(self.base + "/verify", {"src": "x"})

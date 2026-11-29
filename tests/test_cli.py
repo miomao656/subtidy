@@ -49,9 +49,21 @@ class CliTests(unittest.TestCase):
             self.assertEqual(p.read_bytes(), before)
 
     def test_verify_good_pair(self):
-        code, out, _ = run("verify", str(FX / "markup.srt"), str(FX / "markup.srt"))
-        self.assertEqual(code, 0)
-        self.assertIn("ok", out)
+        with tempfile.TemporaryDirectory() as d:
+            src = pathlib.Path(d) / "s.en.srt"; tgt = pathlib.Path(d) / "s.hr.srt"
+            src.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello there.\n")
+            tgt.write_text("1\n00:00:01,000 --> 00:00:02,000\nZdravo.\n")
+            code, out, _ = run("verify", str(src), str(tgt))
+            self.assertEqual(code, 0, out)
+
+    def test_verify_detects_untranslated_target(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = pathlib.Path(d) / "s.en.srt"; tgt = pathlib.Path(d) / "s.hr.srt"
+            src.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello there.\n")
+            tgt.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello there.\n")
+            code, out, _ = run("verify", str(src), str(tgt), "--json")
+            self.assertEqual(code, 3)
+            self.assertTrue(any("looks like" in p for p in json.loads(out)["content"]))
 
     def test_verify_missing_target(self):
         with tempfile.TemporaryDirectory() as d:

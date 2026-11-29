@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from . import srt
+from . import languages, srt
 from .text import clean_text, is_drawing, decode
 
 TAG = re.compile(r"</?(?:font|span|i|b|u|s|c|v|p|br|ruby|rt)\b[^>]*>", re.I)
@@ -18,10 +18,16 @@ ENTITY = re.compile(r"&(?:[a-z]+|#\d+|#x[0-9a-f]+);", re.I)
 class Report:
     path: str
     cues: int = 0
+    lang: str = ""
     issues: list[str] = field(default_factory=list)
 
     def to_dict(self) -> dict:
-        return {"path": self.path, "cues": self.cues, "issues": self.issues}
+        return {"path": self.path, "cues": self.cues, "lang": self.lang, "issues": self.issues}
+
+
+def _hinted_lang(path: str) -> str | None:
+    parts = path.split(".") if path else []
+    return parts[-2].lower() if len(parts) >= 3 else None
 
 
 def audit_text(text: str, path: str = "") -> Report:
@@ -45,6 +51,13 @@ def audit_text(text: str, path: str = "") -> Report:
     overlaps = sum(1 for a, b in zip(cues, cues[1:]) if b.start < a.end - 0.5)
     if overlaps > 2: r.issues.append("overlap")
     if any(len(b) > 250 for b in bodies): r.issues.append("long-line")
+    hint = _hinted_lang(path)
+    r.lang, _conf = languages.detect(text, hint=hint)
+    if hint and r.lang not in ("unknown", "latin-unknown"):
+        fam = languages.FAMILIES
+        same = r.lang == hint or (fam.get(r.lang) and fam.get(r.lang) == fam.get(hint))
+        if not same:
+            r.issues.append("language-mismatch")
     return r
 
 

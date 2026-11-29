@@ -1,0 +1,114 @@
+import pathlib, unittest
+
+from subtidy import languages as L
+
+CASES = [
+    ("The ship sails at dawn and you have the key.", "en"),
+    ("Ne znam o čemu govoriš, ali ovo je čudno i vrijeme je da idemo.", "hr"),
+    ("Корабль плывёт на рассвете, и у тебя есть ключ.", "ru"),
+    ("Корабель пливе на світанку, і в тебе є ключ.", "uk"),
+    ("Корабът отплава на разсъмване и ти имаш ключа.", "bg"),
+    ("船は夜明けに出航する。", "ja"),
+    ("배가 새벽에 출항한다.", "ko"),
+    ("السفينة تبحر عند الفجر.", "ar"),
+]
+
+
+class ScriptTests(unittest.TestCase):
+    def test_scripts(self):
+        self.assertEqual(L.script_of("Привет"), "cyrillic")
+        self.assertEqual(L.script_of("船は"), "kana")
+        self.assertEqual(L.script_of("السفينة"), "arabic")
+        self.assertEqual(L.script_of("hello"), "latin")
+        self.assertEqual(L.script_of("1234"), "latin")
+
+    def test_dominance_not_merely_presence(self):
+        mixed = "Hello there. " * 20 + "船は"
+        self.assertEqual(L.script_of(mixed), "latin")
+
+    def test_expected_script(self):
+        self.assertEqual(L.expected_script("ru"), "cyrillic")
+        self.assertEqual(L.expected_script("en"), "latin")
+        self.assertEqual(L.expected_script("xx"), "latin")
+
+
+class DetectTests(unittest.TestCase):
+    def test_languages(self):
+        for text, want in CASES:
+            got, conf = L.detect(text)
+            self.assertEqual(got, want, text)
+            self.assertGreater(conf, 0.0)
+
+    def test_empty_and_junk(self):
+        self.assertEqual(L.detect("")[0], "unknown")
+        self.assertEqual(L.detect("   ")[0], "unknown")
+        self.assertEqual(L.detect("123 456")[0], "unknown")   # no words at all
+
+    def test_filters_non_latin_profiles_on_latin_text(self):
+        got, _ = L.detect("This is the only thing you have to do.")
+        self.assertEqual(got, "en")
+
+    def test_short_fragment_can_be_unknown(self):
+        got, _ = L.detect("Brod plovi u zoru i ti imaš ključ.")
+        self.assertIn(got, ("hr", "bs", "latin-unknown", "unknown"))
+
+    def test_hint_resolves_a_family_tie(self):
+        text = "Ne znam o čemu govoriš, ali ovo je čudno."
+        a, _ = L.detect(text, hint="hr")
+        b, _ = L.detect(text, hint="bs")
+        self.assertEqual(L.FAMILIES.get(a), "south-slavic")
+        self.assertEqual(L.FAMILIES.get(b), "south-slavic")
+
+    def test_hint_cannot_turn_english_into_croatian(self):
+        got, _ = L.detect("I do not know what you are talking about, my friend.", hint="hr")
+        self.assertEqual(got, "en")
+
+    def test_hint_only_helps_when_the_language_is_a_candidate(self):
+        got, _ = L.detect("I do not know what you are talking about.", hint="zz")
+        self.assertEqual(got, "en")
+
+    def test_cyrillic_family_branches(self):
+        self.assertEqual(L._cyrillic_family("тест ђ"), "sr")
+        self.assertEqual(L._cyrillic_family("тест і"), "uk")
+        self.assertEqual(L._cyrillic_family("тест ы"), "ru")
+        self.assertEqual(L._cyrillic_family("т ъ ъ"), "bg")
+        self.assertIsNone(L._cyrillic_family("тест"))
+
+
+class LookLikeTests(unittest.TestCase):
+    def test_matches_own_language(self):
+        self.assertTrue(L.looks_like("I do not know what you are talking about", "en"))
+
+    def test_rejects_other_language(self):
+        self.assertFalse(L.looks_like("Zdravo, kako si?", "en"))
+
+    def test_unknown_language_is_false(self):
+        self.assertFalse(L.looks_like("anything", "zz"))
+
+    def test_short_line_single_hit(self):
+        self.assertTrue(L.looks_like("the key", "en"))
+
+    def test_script_mismatch_is_false(self):
+        self.assertFalse(L.looks_like("Привет", "en"))
+
+
+class RemainingLanguageBranches(unittest.TestCase):
+    def test_cyrillic_without_a_family_letter_falls_through_to_scoring(self):
+        got, _ = L.detect("тест тест тест")
+        self.assertIn(got, ("ru", "uk", "bg", "latin-unknown"))
+
+    def test_latin_profile_is_downweighted_on_cyrillic_text(self):
+        # a stray Latin stop word must not win a Cyrillic sample
+        got, _ = L.detect("тест тест тест the")
+        self.assertNotEqual(got, "en")
+
+    def test_looks_like_rejects_a_script_mismatch(self):
+        self.assertFalse(L.looks_like("hello there friend", "ru"))
+
+
+class HintTieBreakTests(unittest.TestCase):
+    def test_hint_does_not_override_a_clear_winner(self):
+        # English text with a couple of Dutch words: the hint must not flip the answer
+        text = "The ship sails at dawn and you have the key in het water with de crew."
+        got, _ = L.detect(text, hint="nl")
+        self.assertEqual(got, "en")

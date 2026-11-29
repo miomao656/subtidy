@@ -1,2 +1,2 @@
-"""subtidy — find, fix and verify subtitle-library pathologies."""
-__version__ = "0.1.0"
+"""subtidy — find, fix and verify subtitle-library pathologies in any language."""
+__version__ = "0.2.0"

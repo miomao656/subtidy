@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import srt
+from .run import Journal
 from .text import clean_text, is_drawing, decode
 
 MAX_LINE = 250          # longer than this and the cue is wrapped, never cut
@@ -85,10 +86,19 @@ def normalize_file(path: Path, dry_run: bool = False, backup_suffix: str = ".ori
     return outcome
 
 
-def normalize_paths(paths, dry_run: bool = False, jobs: int = 1) -> dict:
+def normalize_paths(paths, dry_run: bool = False, jobs: int = 1,
+                    journal: Path | None = None) -> dict:
     files = []
     for p in map(Path, paths):
         files.extend([p] if p.is_file() else sorted(p.rglob("*.srt")))
+    skipped = 0
+    if journal is not None:
+        j = Journal(journal)
+        pending = j.pending(files)
+        skipped = len(files) - len(pending)
+        files = pending
+    else:
+        j = None
 
     def one(f: Path):
         try:
@@ -104,8 +114,11 @@ def normalize_paths(paths, dry_run: bool = False, jobs: int = 1) -> dict:
     counts: dict[str, int] = {}
     changed = 0
     for o in outcomes:
+        if j is not None:
+            j.mark(o.path)
         if o.changed:
             changed += 1
             for c in o.changed:
                 counts[c] = counts.get(c, 0) + 1
-    return {"files": len(files), "changed": changed, "fixes": counts, "dry_run": dry_run}
+    return {"files": len(files), "changed": changed, "fixes": counts,
+            "skipped_by_journal": skipped, "dry_run": dry_run}
