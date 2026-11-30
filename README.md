@@ -213,7 +213,7 @@ subtidy normalize /library --purge-backups
 | structure | `no-cues`, `webvtt-not-srt`, `empty-cue`, `duplicate-lines`, `multilingual-cue` |
 | timing | `bad-timing`, `overlap` |
 | size | `oversize`, `undersized` |
-| language | `language-mismatch`, `no-letters-cue` |
+| language | `language-mismatch`, `no-letters-cue`, `foreign-script-cue` |
 | quality | `long-line`, `mostly-duplicate`, `unreadable` |
 
 **Repaired by `normalize`** — reported in its `fixes` counters:
@@ -227,6 +227,11 @@ subtidy normalize /library --purge-backups
 | `duplicate-lines` | merges a line repeated in consecutive cues into one span |
 | `zero-duration`, `overlap` | gives empty cues a duration and clamps overlaps |
 | `long-line` | wraps over-long lines (never truncates) |
+
+`foreign-script-cue` means a cue is written in a different writing system from the rest of the file —
+an English episode that keeps the odd Japanese attack name. It is not a dual-language cue: the cue is
+entirely in another script, and a translation pipeline will fail on it. `verify` catches the mirror case:
+a target that still contains lines in the source's script.
 
 `audit` is the fast signal; `verify` is the trustworthy one:
 

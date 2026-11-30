@@ -221,3 +221,30 @@ class LookLikePrecisionTests(unittest.TestCase):
         self.assertTrue(L.looks_like("Je ne sais pas si c'est vrai.", "fr"))
         self.assertTrue(L.looks_like(
             "Je ne savais pas que tu étais là, mais je suis content de te voir enfin.", "fr"))
+
+
+class ForeignScriptCueTests(unittest.TestCase):
+    """A cue entirely in another script is not a dual-language cue: it is an untranslatable insert."""
+
+    def _file(self, lines):
+        return "".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\n%s\n\n"
+                       % (i, i % 60, (i + 1) % 60, lines[i % len(lines)]) for i in range(1, 25))
+
+    def test_english_file_with_japanese_cues(self):
+        body = self._file(["I will never give up on this.", "5分も血を吸われ続ければ、あの世行きだ。"])
+        self.assertIn("foreign-script-cue", audit.audit_text(body, "episode.en.srt").issues)
+
+    def test_pure_english_is_clean(self):
+        body = self._file(["I will never give up on this.", "Believe it, my friend."])
+        self.assertNotIn("foreign-script-cue", audit.audit_text(body, "episode.en.srt").issues)
+
+    def test_a_japanese_file_is_not_flagged(self):
+        body = self._file(["俺たちは今二人揃っていれば戦える", "違うかランギルスまった"])
+        self.assertNotIn("foreign-script-cue", audit.audit_text(body, "episode.ja.srt").issues)
+
+    def test_no_cues_is_zero(self):
+        self.assertEqual(audit.foreign_script_cues([]), 0)
+
+    def test_a_croatian_file_with_one_english_line_is_not_flagged(self):
+        body = self._file(["Ne znam o čemu govoriš.", "I do not know what you mean."])
+        self.assertNotIn("foreign-script-cue", audit.audit_text(body, "episode.hr.srt").issues)

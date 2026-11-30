@@ -17,6 +17,27 @@ ENTITY = re.compile(r"&(?:[a-z]+|#\d+|#x[0-9a-f]+);", re.I)
 VTT_MARKERS = ("WEBVTT", "Kind:", "Language:", "NOTE ")
 
 
+def foreign_script_cues(cues) -> int:
+    """Cues whose writing system differs from the file's dominant one.
+
+    FOREIGN_SCRIPT: an English episode that keeps the odd Japanese attack name ("5分も血を吸われ
+    続ければ、あの世行きだ。") is not a dual-language cue — the cue is entirely in another script.
+    That shape broke a translation pipeline for a night: 2 such cues rejected whole 222-cue files.
+    """
+    total = {}
+    per_cue = []
+    for cue in cues:
+        script = languages.script_of(cue.text)
+        per_cue.append(script)
+        total[script] = total.get(script, 0) + sum(1 for ch in cue.text if ch.isalpha())
+    if not total:
+        return 0
+    dominant = max(total, key=total.get)
+    if dominant == "latin" and len(total) == 1:
+        return 0
+    return sum(1 for script in per_cue if script != dominant)
+
+
 def looks_like_vtt(text: str) -> bool:
     """A .vtt renamed to .srt parses to zero cues and then looks like an empty file."""
     head = text.lstrip()[:200]
@@ -94,6 +115,7 @@ def audit_text(text: str, path: str = "") -> Report:
     if overlaps > 2: r.issues.append("overlap")
     if any(len(b) > 250 for b in bodies): r.issues.append("long-line")
     if any(dual_language(c) for c in cues): r.issues.append("multilingual-cue")
+    if foreign_script_cues(cues): r.issues.append("foreign-script-cue")
     hint = _hinted_lang(path)
     r.lang, _conf = languages.detect(text, hint=hint)
     # HONEST_SCOPE: a language with no profile cannot be verified, so claiming a mismatch would be

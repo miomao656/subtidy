@@ -3,6 +3,24 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.0] — 2026-11-30
+
+Additive release: one new pathology and one new verification check, both for mixed-script libraries.
+The 1.x promise is unchanged (new patterns and keys are allowed; existing ones are not renamed).
+
+### Added
+
+- **`audit`: `foreign-script-cue`** — a cue written in a different writing system from the rest of the
+  file (an English episode keeping a Japanese attack name). Distinct from `multilingual-cue`, which is
+  two scripts inside one cue. Found while a translation pipeline spent a night on files where two such
+  cues rejected whole 222-cue episodes.
+- **`verify`: script-leftover check** — a target that still contains lines in the source's writing
+  system is now reported (`N line(s) still in kana script`). `looks_like()` is stop-word based and the
+  CJK profiles carry no stop words, so untranslated Japanese was previously invisible to every content
+  check: measured 61 of 256 cues still Japanese in a target that `verify` called ok.
+
+207 tests, coverage still 100 % statements and branches.
+
 ## [1.0.0] — 2026-11-29
 
 First stable release. The CLI surface, the JSON report shape, the pathology pattern names and the exit

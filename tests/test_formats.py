@@ -1,7 +1,7 @@
 """Format edge cases: encodings, lenient timings, WebVTT in disguise, dual-language cues."""
 import unittest
 
-from subtidy import audit, normalize, srt, text
+from subtidy import audit, normalize, srt, text, verify
 
 SRT = "1\n00:00:01,500 --> 00:00:02,750\nHello there my friend, how are you today\n"
 
@@ -186,3 +186,40 @@ class LabelFlagTests(unittest.TestCase):
         cue = srt.parse("1\n00:00:01,000 --> 00:00:02,000\nI do not know what you are talking about, my friend.\n"
                         "Не знам о чему говориш, пријатељу мој.\n")[0]
         self.assertTrue(audit.dual_language(cue))
+
+
+class ScriptLeftoverVerifyTests(unittest.TestCase):
+    """verify used to miss untranslated CJK entirely: stop-word checks carry no CJK stop words."""
+
+    def _write(self, path, lines):
+        path.write_text("".join("%d\n00:00:%02d,000 --> 00:00:%02d,000\n%s\n\n"
+                                % (i, i % 60, (i + 1) % 60, lines[i % len(lines)])
+                                for i in range(1, 41)), encoding="utf-8")
+
+    def test_japanese_left_in_a_croatian_target_is_reported(self):
+        import tempfile, pathlib
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d)
+            self._write(p / "a.ja.srt", ["俺たちは今二人揃っていれば戦える"])
+            self._write(p / "a.hr.srt", ["Sada smo zajedno, možemo se boriti.", "俺たちは今二人揃っていれば戦える"])
+            out = verify.verify(p / "a.ja.srt", p / "a.hr.srt", strict=False, src_lang="ja")
+            self.assertFalse(out["ok"])
+            self.assertTrue(any("still in" in c for c in out["content"]), out["content"])
+
+    def test_a_translated_target_stays_clean(self):
+        import tempfile, pathlib
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d)
+            self._write(p / "a.ja.srt", ["俺たちは今二人揃っていれば戦える"])
+            self._write(p / "a.hr.srt", ["Sada smo zajedno, možemo se boriti."])
+            out = verify.verify(p / "a.ja.srt", p / "a.hr.srt", strict=False, src_lang="ja")
+            self.assertTrue(out["ok"], out["content"])
+
+    def test_latin_to_latin_is_unaffected(self):
+        import tempfile, pathlib
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d)
+            self._write(p / "a.en.srt", ["I do not know what you are talking about, my friend."])
+            self._write(p / "a.hr.srt", ["Ne znam o čemu govoriš, prijatelju moj."])
+            out = verify.verify(p / "a.en.srt", p / "a.hr.srt", strict=False, src_lang="en")
+            self.assertTrue(out["ok"], out["content"])

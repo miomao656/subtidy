@@ -51,6 +51,15 @@ def verify(src: Path, target: Path, strict: bool = False,
                 untouched = sum(1 for c in b if languages.looks_like(c.text, want_src))
                 if untouched > max(3, len(b) // 50):
                     problems["content"].append("%d line(s) still look like %s" % (untouched, want_src))
+            # SCRIPT_LEFTOVER: looks_like() is stop-word based and the CJK profiles carry no stop
+            # words, so a Japanese line left in a Croatian file was invisible to every content
+            # check. Measured on a ja->hr episode: 61 of 256 cues still Japanese, verify said ok.
+            src_script = languages.script_of(src_text) if src_text else "latin"
+            if src_script != "latin" and b:
+                leftover = sum(1 for c in b if languages.script_of(c.text) == src_script)
+                if leftover > max(3, len(b) // 50):
+                    problems["content"].append("%d line(s) still in %s script"
+                                               % (leftover, src_script))
             if strict and a:
                 if len(a) != len(b):
                     problems["content"].append("cue count %d != source %d" % (len(b), len(a)))
