@@ -56,6 +56,11 @@ def main(argv=None) -> int:
     s.add_argument("--port", type=int, default=8765)
 
     args = ap.parse_args(argv)
+    if args.cmd in ("audit", "normalize", "split"):
+        missing = [p for p in args.paths if not Path(p).exists()]
+        if missing:
+            print(json.dumps({"error": "path does not exist", "paths": missing}))
+            return 1
     if args.cmd == "audit":
         rep = audit.audit_paths(args.paths, jobs=args.jobs)
         if args.out:

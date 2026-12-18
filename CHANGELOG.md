@@ -3,6 +3,19 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.6] — 2026-12-18
+
+### Fixed
+
+- `normalize --output-dir` now preserves relative subdirectories and avoids overwriting duplicate basenames
+  (`a.srt`, `a__2.srt`).
+- CLI `audit`, `normalize` and `split` return exit 1 with a JSON error for nonexistent input paths instead of
+  silently reporting zero files.
+
+### Documentation
+
+- Updated command docs, use cases and test counts.
+
 ## [1.1.5] — 2026-12-18
 
 ### Fixed

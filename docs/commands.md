@@ -39,7 +39,8 @@ Default is **in place with `.orig` backups**. Always start with `--dry-run`. JSO
  "results": [{"path": "...", "changed": ["markup"], "cues_before": 120, "cues_after": 120, "written": true}]}
 ```
 
-`--purge-backups` deletes `*.orig` and exits. `--output-dir` never touches the original and keeps no backups.
+`--purge-backups` deletes `*.orig` and exits. `--output-dir` never touches the original and keeps no backups;
+it preserves relative subdirectories and adds `__2`, `__3`, … suffixes when two inputs would collide.
 Files containing blocks without a parseable timing line are skipped with `skipped_malformed` and a per-file
 `skipped: "malformed-block"` result; audit reports `malformed-block`.
 
@@ -91,3 +92,6 @@ subtidy serve [--root DIR ...] [--host 127.0.0.1] [--port 8765]
 Bodies are JSON objects, capped at 1 MB (413 above); `paths` must be a list of strings, booleans must be JSON
 booleans, and `max_cues` must be a positive integer — invalid shapes return 400. Unknown paths return 404. The
 service has no authentication — bind localhost or put it behind a reverse proxy with auth.
+
+CLI `audit`, `normalize` and `split` exit 1 with a JSON `path does not exist` error when any input path is missing,
+so a typo cannot look like a clean zero-file run.

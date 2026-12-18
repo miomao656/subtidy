@@ -90,6 +90,39 @@ class OutputDirTests(unittest.TestCase):
             self.assertTrue((out / "a.srt").exists())
             self.assertFalse((src.with_name("a.srt.orig")).exists())  # no backup needed
 
+    def test_output_dir_preserves_subdirs_and_avoids_name_collisions(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = pathlib.Path(d)
+            d1, d2 = root / "one", root / "two"
+            (d1 / "sub").mkdir(parents=True)
+            d2.mkdir()
+            raw = (FX / "markup.srt").read_bytes()
+            (d1 / "sub" / "a.srt").write_bytes(raw)
+            (d2 / "a.srt").write_bytes(raw)
+            out = root / "clean"
+            res = normalize.normalize_paths([d1, d2], output_dir=out)
+            self.assertEqual(res["changed"], 2)
+            self.assertTrue((out / "sub" / "a.srt").exists())
+            self.assertTrue((out / "a.srt").exists())
+            self.assertNotIn("<font", (out / "sub" / "a.srt").read_text())
+
+            d3 = root / "three"
+            d3.mkdir()
+            (d3 / "a.srt").write_bytes(raw)
+            out2 = root / "clean2"
+            normalize.normalize_paths([d2, d3], output_dir=out2)
+            self.assertTrue((out2 / "a.srt").exists())
+            self.assertTrue((out2 / "a__2.srt").exists())
+
+    def test_normalize_file_output_dir_directly(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = pathlib.Path(d) / "a.srt"
+            src.write_bytes((FX / "markup.srt").read_bytes())
+            out = pathlib.Path(d) / "direct"
+            outcome = normalize.normalize_file(src, output_dir=out)
+            self.assertTrue(outcome.written)
+            self.assertTrue((out / "a.srt").exists())
+
     def test_no_backups_flag_in_place(self):
         with tempfile.TemporaryDirectory() as d:
             src = pathlib.Path(d) / "a.srt"

@@ -95,7 +95,8 @@ def purge_backups(paths) -> int:
 
 
 def normalize_file(path: Path, dry_run: bool = False, backup_suffix: str = ".orig",
-                   output_dir: Path | None = None, keep_backups: bool = True) -> Outcome:
+                   output_dir: Path | None = None, keep_backups: bool = True,
+                   target_path: Path | None = None) -> Outcome:
     raw = path.read_bytes()
     text = decode(raw)
     cues, malformed = srt.parse_diagnostics(text)
@@ -114,7 +115,10 @@ def normalize_file(path: Path, dry_run: bool = False, backup_suffix: str = ".ori
     if not dry_run:
         # OUTPUT_DIR mode: write a cleaned copy and never touch the original (and no backup to keep)
         target = path
-        if output_dir is not None:
+        if target_path is not None:
+            target = Path(target_path)
+            target.parent.mkdir(parents=True, exist_ok=True)
+        elif output_dir is not None:
             target = Path(output_dir) / path.name
             target.parent.mkdir(parents=True, exist_ok=True)
         elif keep_backups:
@@ -133,8 +137,27 @@ def normalize_paths(paths, dry_run: bool = False, jobs: int = 1,
                     journal: Path | None = None, output_dir: Path | None = None,
                     keep_backups: bool = True) -> dict:
     files = []
+    relpaths: dict[Path, Path] = {}
     for p in map(Path, paths):
-        files.extend([p] if p.is_file() else sorted(p.rglob("*.srt")))
+        if p.is_file():
+            files.append(p)
+            relpaths[p] = Path(p.name)
+        else:
+            for f in sorted(p.rglob("*.srt")):
+                files.append(f)
+                relpaths[f] = f.relative_to(p)
+    targets: dict[Path, Path] = {}
+    if output_dir is not None:
+        used: set[Path] = set()
+        for f in files:
+            rel = relpaths[f]
+            candidate = rel
+            n = 2
+            while candidate in used:
+                candidate = rel.with_name("%s__%d%s" % (rel.stem, n, rel.suffix))
+                n += 1
+            used.add(candidate)
+            targets[f] = Path(output_dir) / candidate
     skipped = 0
     if journal is not None:
         j = Journal(journal)
@@ -147,7 +170,7 @@ def normalize_paths(paths, dry_run: bool = False, jobs: int = 1,
     def one(f: Path):
         try:
             return normalize_file(f, dry_run=dry_run, output_dir=output_dir,
-                                  keep_backups=keep_backups)
+                                  keep_backups=keep_backups, target_path=targets.get(f))
         except OSError:
             return None
 

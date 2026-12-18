@@ -3,7 +3,7 @@
 Scope: `subtidy` is a **CLI**, an **HTTP service** and an importable **library** for subtitle (`.srt`) libraries.
 Every row is either covered by a named test or explicitly out of scope.
 
-Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **239 tests**;
+Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **242 tests**;
 `coverage report` → **100 % statements and branches** (gate 95 % in CI, Python 3.10/3.12/3.13).
 
 ## Actors
@@ -122,6 +122,8 @@ Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **239 te
 | U70 | Service rejects malformed request shapes, invalid booleans/max_cues, and negative Content-Length with 400 | `service.Handler.do_POST`, `_paths_from` | `test_json_body_must_be_object_and_types_are_validated`, `test_explicit_paths_and_verify_bools`, `test_negative_content_length_is_400` |
 | U71 | All bundled language profiles have display names | `languages.NAMES` | `test_names_cover_all_profiles` |
 | U72 | Mixed valid/malformed blocks are flagged (`malformed-block`) and normalize refuses to rewrite the file | `srt.parse_diagnostics`, `audit_text`, `normalize_file` skip outcome | `test_malformed_block_is_audited_and_blocks_normalize` |
+| U73 | `--output-dir` preserves relative subdirectories and disambiguates colliding basenames instead of overwriting | `normalize_paths` target map, `normalize_file` target_path | `test_output_dir_preserves_subdirs_and_avoids_name_collisions`, `test_normalize_file_output_dir_directly` |
+| U74 | CLI audit/normalize/split reject nonexistent input paths with exit 1 | `cli.main` path existence check | `test_nonexistent_input_paths_are_errors` |
 
 ## 8. Explicitly out of scope (1.x)
 

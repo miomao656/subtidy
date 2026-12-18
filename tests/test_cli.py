@@ -112,6 +112,13 @@ class CliTests(unittest.TestCase):
             self.assertEqual(json.loads(out)["purged"], 1)
             self.assertFalse(lock.exists())
 
+    def test_nonexistent_input_paths_are_errors(self):
+        for args in (("audit", "/definitely/missing"), ("normalize", "/definitely/missing"),
+                     ("split", "/definitely/missing")):
+            code, out, _ = run(*args)
+            self.assertEqual(code, 1, args)
+            self.assertEqual(json.loads(out)["error"], "path does not exist")
+
     def test_serve_delegates(self):
         from subtidy import service
         called = {}
