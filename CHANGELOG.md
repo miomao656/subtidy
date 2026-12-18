@@ -3,6 +3,18 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.7] — 2026-12-18
+
+### Fixed
+
+- The per-file byte guard now applies to every reader (`audit`, `normalize`, `split`, `verify`, `diff`) through
+  `text.read_bytes`; audit reports `oversize-file`, normalize/split skip, and verify reports an input problem
+  instead of crashing.
+
+### Documentation
+
+- Updated pathology, operations and use-case docs for the global guard.
+
 ## [1.1.6] — 2026-12-18
 
 ### Fixed

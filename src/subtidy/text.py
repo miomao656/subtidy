@@ -66,9 +66,15 @@ def is_drawing(text: str) -> bool:
 DEFAULT_MAX_BYTES = 64 * 1024 * 1024
 
 
-def read_text(path, max_bytes: int = DEFAULT_MAX_BYTES) -> str:
-    """Read a subtitle with a size guard: a 2 GB file is a bug upstream, not a subtitle."""
+def read_bytes(path, max_bytes: int | None = None) -> bytes:
+    """Read bytes with a size guard: a 2 GB file is a bug upstream, not a subtitle."""
     raw = path.read_bytes()
-    if len(raw) > max_bytes:
-        raise ValueError("%s is %d bytes, over the %d byte limit" % (path, len(raw), max_bytes))
-    return decode(raw)
+    limit = DEFAULT_MAX_BYTES if max_bytes is None else max_bytes
+    if len(raw) > limit:
+        raise ValueError("%s is %d bytes, over the %d byte limit" % (path, len(raw), limit))
+    return raw
+
+
+def read_text(path, max_bytes: int | None = None) -> str:
+    """Read a subtitle with a size guard."""
+    return decode(read_bytes(path, max_bytes))

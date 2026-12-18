@@ -56,8 +56,9 @@ curl -s -X POST 127.0.0.1:8765/normalize -H 'content-type: application/json' \
 
 - Auditing is dominated by file reads; `--jobs` scales nearly linearly on network mounts.
 - The language detector is stop-word/script based (no models), so detection cost is negligible per file.
-- Use `text.read_text(path, max_bytes=...)` when calling the decoder directly if you need a per-file byte cap; split
-  oversize *cue counts* with `subtidy split --max-cues 2500`.
+- All readers enforce a 64 MB per-file byte guard: `audit` reports `oversize-file`, `normalize`/`split` skip the file,
+  and `verify`/`diff` report an unreadable/oversized input. Override the limit in direct library calls with
+  `text.read_text(path, max_bytes=...)`; split oversize *cue counts* with `subtidy split --max-cues 2500`.
 
 ## Troubleshooting
 

@@ -10,7 +10,7 @@ import re
 from pathlib import Path
 
 from . import languages, srt
-from .text import decode
+from .text import read_text
 
 def _hint(path: Path) -> str | None:
     """".hr.srt" -> "hr": the language the filename claims."""
@@ -32,10 +32,14 @@ def verify(src: Path, target: Path, strict: bool = False,
     if target.with_name(target.name + ".incomplete").exists():
         problems["structural"].append("incomplete marker present")
     if target.exists():
-        a = srt.parse(decode(src.read_bytes())) if src.exists() else []
-        b = srt.parse(decode(target.read_bytes()))
-        src_text = decode(src.read_bytes()) if src.exists() else ""
-        target_text = decode(target.read_bytes()) if target.exists() else ""
+        try:
+            src_text = read_text(src) if src.exists() else ""
+            target_text = read_text(target)
+        except (OSError, ValueError) as exc:
+            problems["content"].append("input unreadable or over size limit: %s" % exc)
+            src_text = target_text = ""
+        a = srt.parse(src_text) if src_text else []
+        b = srt.parse(target_text) if target_text else []
         want_tgt = (None if (tgt_lang in (None, "auto"))
                     else languages.canonical(tgt_lang))
         if not want_src:
@@ -80,8 +84,11 @@ def verify(src: Path, target: Path, strict: bool = False,
 
 def diff(src: Path, target: Path, limit: int = 50) -> list[dict]:
     """Cue-level differences, for the person who has to fix them."""
-    a = srt.parse(decode(src.read_bytes())) if src.exists() else []
-    b = srt.parse(decode(target.read_bytes())) if target.exists() else []
+    try:
+        a = srt.parse(read_text(src)) if src.exists() else []
+        b = srt.parse(read_text(target)) if target.exists() else []
+    except (OSError, ValueError):
+        return []
     out: list[dict] = []
     for i in range(max(len(a), len(b))):
         left = a[i].text if i < len(a) else None

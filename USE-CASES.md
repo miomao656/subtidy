@@ -3,7 +3,7 @@
 Scope: `subtidy` is a **CLI**, an **HTTP service** and an importable **library** for subtitle (`.srt`) libraries.
 Every row is either covered by a named test or explicitly out of scope.
 
-Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **242 tests**;
+Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **243 tests**;
 `coverage report` → **100 % statements and branches** (gate 95 % in CI, Python 3.10/3.12/3.13).
 
 ## Actors
@@ -124,6 +124,7 @@ Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **242 te
 | U72 | Mixed valid/malformed blocks are flagged (`malformed-block`) and normalize refuses to rewrite the file | `srt.parse_diagnostics`, `audit_text`, `normalize_file` skip outcome | `test_malformed_block_is_audited_and_blocks_normalize` |
 | U73 | `--output-dir` preserves relative subdirectories and disambiguates colliding basenames instead of overwriting | `normalize_paths` target map, `normalize_file` target_path | `test_output_dir_preserves_subdirs_and_avoids_name_collisions`, `test_normalize_file_output_dir_directly` |
 | U74 | CLI audit/normalize/split reject nonexistent input paths with exit 1 | `cli.main` path existence check | `test_nonexistent_input_paths_are_errors` |
+| U75 | Every reader enforces the per-file byte guard: audit reports `oversize-file`, normalize/split skip, verify reports an input problem, diff is empty | `text.read_bytes`, read_text, all reader modules | `test_guard_applies_to_all_readers` |
 
 ## 8. Explicitly out of scope (1.x)
 

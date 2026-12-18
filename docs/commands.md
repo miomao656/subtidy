@@ -21,7 +21,7 @@ subtidy audit PATH... [--json] [--out FILE] [--format text|json|sarif]
 | `--fail-on N` | exit 1 only when more than N files have issues |
 
 Pathologies: `crlf`, `markup`, `ass-override`, `html-entity`, `drawing-junk`, `empty-cue`, `no-letters-cue`,
-`oversize`, `undersized`, `mostly-duplicate`, `duplicate-lines`, `bad-timing` (reversed or zero duration), `overlap`, `long-line`, `malformed-block`, `multilingual-cue`,
+`oversize`, `oversize-file`, `undersized`, `mostly-duplicate`, `duplicate-lines`, `bad-timing` (reversed or zero duration), `overlap`, `long-line`, `malformed-block`, `multilingual-cue`,
 `foreign-script-cue`, `language-mismatch`, `webvtt-not-srt`, `no-cues`, `unreadable`.
 
 ## normalize — repair

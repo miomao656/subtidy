@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import __version__, languages, srt
-from .text import clean_text, is_drawing, decode
+from .text import clean_text, is_drawing, decode, read_text
 
 TAG = re.compile(r"</?(?:font|span|i|b|u|s|c|v|p|br|ruby|rt)\b[^>]*>", re.I)
 ASS_OVR = re.compile(r"\{[^}]*\}")
@@ -138,9 +138,11 @@ def audit_text(text: str, path: str = "") -> Report:
 
 def audit_file(path: Path) -> Report:
     try:
-        return audit_text(decode(path.read_bytes()), str(path))
+        return audit_text(read_text(path), str(path))
     except OSError:
         return Report(path=str(path), issues=["unreadable"])
+    except ValueError:
+        return Report(path=str(path), issues=["oversize-file"])
 
 
 def audit_paths(paths, jobs: int = 1) -> dict:

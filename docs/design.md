@@ -13,7 +13,7 @@ promises.
 | markup | `markup`, `ass-override`, `html-entity`, `drawing-junk` |
 | structure | `no-cues`, `webvtt-not-srt`, `empty-cue`, `duplicate-lines`, `malformed-block`, `multilingual-cue` |
 | timing | `bad-timing`, `overlap` |
-| size | `oversize`, `undersized` |
+| size | `oversize`, `oversize-file`, `undersized` |
 | language | `language-mismatch`, `no-letters-cue`, `foreign-script-cue` |
 | quality | `long-line`, `mostly-duplicate`, `unreadable` |
 

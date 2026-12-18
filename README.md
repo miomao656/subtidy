@@ -31,19 +31,19 @@ One command, no package index:
 
 ```bash
 ./install.sh                 # latest GitHub release wheel; checksum-verified when `gh` is available
-./install.sh v1.1.6          # pin a release
+./install.sh v1.1.7          # pin a release
 ./install.sh --systemd /library   # also serve it over HTTP on 127.0.0.1:8765
 ```
 
 Or install directly:
 
 ```bash
-pip install https://github.com/miomao656/subtidy/releases/download/v1.1.6/subtidy-1.1.6-py3-none-any.whl
-pip install "git+https://github.com/miomao656/subtidy.git@v1.1.6"
+pip install https://github.com/miomao656/subtidy/releases/download/v1.1.7/subtidy-1.1.7-py3-none-any.whl
+pip install "git+https://github.com/miomao656/subtidy.git@v1.1.7"
 ```
 
 Every release ships `subtidy-X.Y.Z-py3-none-any.whl`, `subtidy-X.Y.Z.tar.gz` and `SHA256SUMS.txt`. Verify offline
-installs with `gh release download v1.1.6 --repo miomao656/subtidy --pattern "*"` and `sha256sum -c SHA256SUMS.txt`
+installs with `gh release download v1.1.7 --repo miomao656/subtidy --pattern "*"` and `sha256sum -c SHA256SUMS.txt`
 (plain `curl` on the download URL is CDN-backed and can briefly serve previous bytes after a re-upload).
 
 Check that the installation can do its job:
@@ -52,7 +52,7 @@ Check that the installation can do its job:
 $ subtidy doctor /library
 {"ok": true, "checks": [
   {"check": "python", "ok": true, "detail": "3.13.18", "fatal": true},
-  {"check": "version", "ok": true, "detail": "1.1.6", "fatal": false},
+  {"check": "version", "ok": true, "detail": "1.1.7", "fatal": false},
   {"check": "language profiles", "ok": true, "detail": "31 languages", "fatal": false},
   {"check": "root /library", "ok": true, "detail": "readable", "fatal": false}]}
 ```
@@ -113,7 +113,7 @@ PYTHONPATH=src .venv/bin/python -m coverage run -m unittest discover -s tests
 .venv/bin/python -m coverage report        # gate 95 % · actual 100 %
 ```
 
-**242 tests, 100 % statements and branches**, CI on Python 3.10/3.12/3.13. Repository conventions for agents live in
+**243 tests, 100 % statements and branches**, CI on Python 3.10/3.12/3.13. Repository conventions for agents live in
 [AGENTS.md](AGENTS.md) and [`.agents/`](.agents/). No runtime dependencies.
 
 MIT licensed.

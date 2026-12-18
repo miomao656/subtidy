@@ -193,6 +193,26 @@ class SizeGuardTests(unittest.TestCase):
             p.write_text(many(2))
             self.assertIn("Line 1", text.read_text(p))
 
+    def test_guard_applies_to_all_readers(self):
+        from unittest import mock
+        with tempfile.TemporaryDirectory() as d:
+            src = pathlib.Path(d) / "s.en.srt"
+            tgt = pathlib.Path(d) / "s.hr.srt"
+            src.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello.\n")
+            tgt.write_text("1\n00:00:01,000 --> 00:00:02,000\nZdravo.\n")
+            with mock.patch.object(text, "DEFAULT_MAX_BYTES", 10):
+                self.assertIn("oversize-file", audit.audit_file(src).issues)
+                self.assertEqual(normalize.normalize_paths([str(src)])["changed"], 0)
+                with self.assertRaises(ValueError):
+                    normalize.normalize_file(src)
+                self.assertEqual(split.split_paths([str(src)], max_cues=1)["split"], 0)
+                with self.assertRaises(ValueError):
+                    split.split_file(src, max_cues=1)
+                res = verify.verify(src, tgt)
+                self.assertEqual(res["code"], 3)
+                self.assertTrue(any("input unreadable" in p for p in res["content"]))
+                self.assertEqual(verify.diff(src, tgt), [])
+
 
 class InventoryCacheTests(unittest.TestCase):
     def test_cache_avoids_a_second_read(self):

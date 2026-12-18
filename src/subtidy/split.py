@@ -5,12 +5,12 @@ import re
 from pathlib import Path
 
 from . import srt
-from .text import decode
+from .text import decode, read_bytes
 
 
 def split_file(path: Path, max_cues: int = 2500, dry_run: bool = False) -> list[Path]:
     """Write `name.partN.srt` beside the original when it exceeds max_cues. Returns written paths."""
-    cues = srt.parse(decode(path.read_bytes()))
+    cues = srt.parse(decode(read_bytes(path)))
     if len(cues) <= max_cues:
         return []
     written: list[Path] = []
@@ -33,7 +33,7 @@ def split_paths(paths, max_cues: int = 2500, dry_run: bool = False, retire: bool
     for f in files:
         try:
             parts = split_file(f, max_cues=max_cues, dry_run=dry_run)
-        except OSError:
+        except (OSError, ValueError):
             continue
         if parts:
             split_files.append({"src": str(f), "parts": [str(p) for p in parts]})

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from . import srt
 from .run import Journal
-from .text import clean_text, is_drawing, decode
+from .text import clean_text, is_drawing, decode, read_bytes
 
 MAX_LINE = 250          # longer than this and the cue is wrapped, never cut
 
@@ -97,7 +97,7 @@ def purge_backups(paths) -> int:
 def normalize_file(path: Path, dry_run: bool = False, backup_suffix: str = ".orig",
                    output_dir: Path | None = None, keep_backups: bool = True,
                    target_path: Path | None = None) -> Outcome:
-    raw = path.read_bytes()
+    raw = read_bytes(path)
     text = decode(raw)
     cues, malformed = srt.parse_diagnostics(text)
     if malformed:
@@ -171,7 +171,7 @@ def normalize_paths(paths, dry_run: bool = False, jobs: int = 1,
         try:
             return normalize_file(f, dry_run=dry_run, output_dir=output_dir,
                                   keep_backups=keep_backups, target_path=targets.get(f))
-        except OSError:
+        except (OSError, ValueError):
             return None
 
     if jobs > 1 and len(files) > 1:
