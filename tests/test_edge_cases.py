@@ -88,6 +88,27 @@ class Srttests(unittest.TestCase):
         self.assertEqual(len(cues), 1)
         self.assertEqual(cues[0].text, "Good")
 
+    def test_malformed_block_is_audited_and_blocks_normalize(self):
+        text = ("1\n00:00:01,000 --> 00:00:02,000\nHello.\n\n"
+                "2\nnot a timing line\nDialogue we cannot place.\n")
+        rep = audit.audit_text(text, "x.en.srt")
+        self.assertIn("malformed-block", rep.issues)
+        body, changed, before, after = normalize.normalize_text(text)
+        self.assertEqual(body, text)
+        self.assertEqual(changed, set())
+        self.assertEqual((before, after), (1, 1))
+        with tempfile.TemporaryDirectory() as d:
+            p = pathlib.Path(d) / "mixed.srt"
+            p.write_text(text)
+            out = normalize.normalize_file(p)
+            self.assertEqual(out.skipped, "malformed-block")
+            self.assertFalse(out.written)
+            self.assertEqual(p.read_text(), text)
+            res = normalize.normalize_paths([str(p)])
+            self.assertEqual(res["changed"], 0)
+            self.assertEqual(res["skipped_malformed"], 1)
+            self.assertEqual(res["results"][0]["skipped"], "malformed-block")
+
     def test_parse_time_rejects_garbage(self):
         self.assertIsNone(srt.parse_time("nonsense"))
         self.assertIsNone(srt.parse_time("00:00:01,000 --> broken"))

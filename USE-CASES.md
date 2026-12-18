@@ -3,7 +3,7 @@
 Scope: `subtidy` is a **CLI**, an **HTTP service** and an importable **library** for subtitle (`.srt`) libraries.
 Every row is either covered by a named test or explicitly out of scope.
 
-Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **238 tests**;
+Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **239 tests**;
 `coverage report` → **100 % statements and branches** (gate 95 % in CI, Python 3.10/3.12/3.13).
 
 ## Actors
@@ -121,6 +121,7 @@ Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **238 te
 | U69 | Lock release is ownership-safe; purge-backups releases its lock before returning | `run.Lock.release`, `cli.py` normalize path | `test_release_without_ownership_leaves_foreign_lock`, `test_purge_backups_with_lock_releases_lock`, `test_release_after_lock_file_disappears` |
 | U70 | Service rejects malformed request shapes, invalid booleans/max_cues, and negative Content-Length with 400 | `service.Handler.do_POST`, `_paths_from` | `test_json_body_must_be_object_and_types_are_validated`, `test_explicit_paths_and_verify_bools`, `test_negative_content_length_is_400` |
 | U71 | All bundled language profiles have display names | `languages.NAMES` | `test_names_cover_all_profiles` |
+| U72 | Mixed valid/malformed blocks are flagged (`malformed-block`) and normalize refuses to rewrite the file | `srt.parse_diagnostics`, `audit_text`, `normalize_file` skip outcome | `test_malformed_block_is_audited_and_blocks_normalize` |
 
 ## 8. Explicitly out of scope (1.x)
 

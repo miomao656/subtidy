@@ -3,6 +3,18 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.5] — 2026-12-18
+
+### Fixed
+
+- Mixed valid and malformed subtitle blocks are now flagged as `malformed-block`; `normalize` refuses to
+  rewrite those files instead of silently dropping the unparseable block. Direct `normalize_text` callers get
+  the original text back unchanged. Normalize results add `skipped_malformed` and per-file `skipped` fields.
+
+### Documentation
+
+- Updated audit pathology, normalize result schema, design invariant and test counts.
+
 ## [1.1.4] — 2026-12-18
 
 ### Fixed

@@ -21,7 +21,7 @@ subtidy audit PATH... [--json] [--out FILE] [--format text|json|sarif]
 | `--fail-on N` | exit 1 only when more than N files have issues |
 
 Pathologies: `crlf`, `markup`, `ass-override`, `html-entity`, `drawing-junk`, `empty-cue`, `no-letters-cue`,
-`oversize`, `undersized`, `mostly-duplicate`, `duplicate-lines`, `bad-timing` (reversed or zero duration), `overlap`, `long-line`, `multilingual-cue`,
+`oversize`, `undersized`, `mostly-duplicate`, `duplicate-lines`, `bad-timing` (reversed or zero duration), `overlap`, `long-line`, `malformed-block`, `multilingual-cue`,
 `foreign-script-cue`, `language-mismatch`, `webvtt-not-srt`, `no-cues`, `unreadable`.
 
 ## normalize — repair
@@ -40,6 +40,8 @@ Default is **in place with `.orig` backups**. Always start with `--dry-run`. JSO
 ```
 
 `--purge-backups` deletes `*.orig` and exits. `--output-dir` never touches the original and keeps no backups.
+Files containing blocks without a parseable timing line are skipped with `skipped_malformed` and a per-file
+`skipped: "malformed-block"` result; audit reports `malformed-block`.
 
 ## verify — translation sanity
 

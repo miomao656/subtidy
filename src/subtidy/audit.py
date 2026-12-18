@@ -93,13 +93,15 @@ def _hinted_lang(path: str) -> str | None:
 
 
 def audit_text(text: str, path: str = "") -> Report:
-    cues = srt.parse(text)
+    cues, malformed = srt.parse_diagnostics(text)
     r = Report(path=path, cues=len(cues))
     if "\r" in text:
         r.issues.append("crlf")
     if not cues:
         r.issues.append("webvtt-not-srt" if looks_like_vtt(text) else "no-cues")
         return r
+    if malformed:
+        r.issues.append("malformed-block")
     bodies = [c.text for c in cues]
     if any(TAG.search(b) for b in bodies): r.issues.append("markup")
     if any(ASS_OVR.search(b) for b in bodies): r.issues.append("ass-override")

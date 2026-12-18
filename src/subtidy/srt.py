@@ -60,9 +60,10 @@ def parse_time(text: str) -> tuple[float, float] | None:
     return (start, end)
 
 
-def parse(text: str) -> list[Cue]:
-    """Tolerant parser: skips blocks it cannot understand instead of raising."""
+def parse_diagnostics(text: str) -> tuple[list[Cue], list[str]]:
+    """Return parsed cues plus blocks that had no parseable timing line."""
     cues: list[Cue] = []
+    skipped: list[str] = []
     for block in re.split(r"\n\s*\n", text.strip()):
         lines = [l for l in block.splitlines() if l.strip()]
         if not lines:
@@ -70,15 +71,22 @@ def parse(text: str) -> list[Cue]:
         # most files: index, timing, text. Some have no index at all, so try the first line too.
         offset = 1 if len(lines) > 1 and "-->" in lines[1] else 0
         if "-->" not in lines[offset]:
+            skipped.append(block)
             continue
         times = parse_time(lines[offset])
         if times is None:
+            skipped.append(block)
             continue
         index = lines[0].strip() if offset == 1 else ""
         body = [l.strip() for l in lines[offset + 1:]]
         cues.append(Cue(index=index, start=times[0], end=times[1],
                         text=" ".join(body), lines=body))
-    return cues
+    return cues, skipped
+
+
+def parse(text: str) -> list[Cue]:
+    """Tolerant parser: skips blocks it cannot understand instead of raising."""
+    return parse_diagnostics(text)[0]
 
 
 def dump(cues: list[Cue], wrap: int = 84, keep_lines: bool = True) -> str:

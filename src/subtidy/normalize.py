@@ -19,17 +19,21 @@ class Outcome:
     cues_before: int = 0
     cues_after: int = 0
     written: bool = False
+    skipped: str = ""
 
     def to_dict(self) -> dict:
         return self.__dict__ | {"changed": sorted(self.changed)}
 
 
 def normalize_text(text: str) -> tuple[str, set[str], int, int]:
+    cues, malformed = srt.parse_diagnostics(text)
+    if malformed:
+        # Never drop a block we could not parse; leave the original bytes to the caller.
+        return text, set(), len(cues), len(cues)
     changed: set[str] = set()
     if "\r\n" in text or "\r" in text:
         text = text.replace("\r\n", "\n").replace("\r", "\n")
         changed.add("crlf")
-    cues = srt.parse(text)
     before = len(cues)
     cleaned: list[srt.Cue] = []
     for cue in cues:
@@ -94,6 +98,10 @@ def normalize_file(path: Path, dry_run: bool = False, backup_suffix: str = ".ori
                    output_dir: Path | None = None, keep_backups: bool = True) -> Outcome:
     raw = path.read_bytes()
     text = decode(raw)
+    cues, malformed = srt.parse_diagnostics(text)
+    if malformed:
+        return Outcome(path=str(path), cues_before=len(cues), cues_after=len(cues),
+                       skipped="malformed-block")
     body, changed, before, after = normalize_text(text)
     # BYTES: a file can decode to text that needs no edit while its bytes are still wrong (BOM,
     # UTF-16, cp1250, bare CR). Those are exactly the files a player may refuse, so rewrite them.
@@ -150,8 +158,11 @@ def normalize_paths(paths, dry_run: bool = False, jobs: int = 1,
         outcomes = [o for o in (one(f) for f in files) if o is not None]
     counts: dict[str, int] = {}
     changed = 0
+    skipped_malformed = 0
     results = []
     for o in outcomes:
+        if o.skipped:
+            skipped_malformed += 1
         if j is not None and not dry_run:
             j.mark(o.path)
         if o.changed:
@@ -159,5 +170,8 @@ def normalize_paths(paths, dry_run: bool = False, jobs: int = 1,
             for c in o.changed:
                 counts[c] = counts.get(c, 0) + 1
             results.append(o.to_dict())
+        elif o.skipped:
+            results.append(o.to_dict())
     return {"files": len(files), "changed": changed, "fixes": counts,
-            "skipped_by_journal": skipped, "dry_run": dry_run, "results": results}
+            "skipped_by_journal": skipped, "skipped_malformed": skipped_malformed,
+            "dry_run": dry_run, "results": results}
