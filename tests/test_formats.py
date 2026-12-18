@@ -48,6 +48,11 @@ class LenientTimingTests(unittest.TestCase):
         cues = srt.parse("1\n00:00:01,5 --> 00:00:02,75\nHi\n")
         self.assertAlmostEqual(cues[0].start, 1.5)
 
+    def test_four_digit_fraction_is_scaled(self):
+        cues = srt.parse("1\n00:00:01,1234 --> 00:00:02,0500\nHi\n")
+        self.assertAlmostEqual(cues[0].start, 1.1234)
+        self.assertAlmostEqual(cues[0].end, 2.05)
+
     def test_hours_over_99(self):
         cues = srt.parse("1\n100:00:01,500 --> 100:00:02,750\nHi\n")
         self.assertAlmostEqual(cues[0].start, 360001.5)
@@ -88,6 +93,17 @@ class FormatSniffTests(unittest.TestCase):
 
     def test_empty_file_is_no_cues(self):
         self.assertIn("no-cues", audit.audit_text("", "x.en.srt").issues)
+
+    def test_audit_reports_crlf(self):
+        raw = "1\r\n00:00:01,000 --> 00:00:02,000\r\nHello.\r\n"
+        self.assertIn("crlf", audit.audit_text(raw, "x.en.srt").issues)
+
+    def test_audit_reports_zero_duration_and_duplicate_lines(self):
+        zero = "1\n00:00:01,000 --> 00:00:01,000\nHello.\n"
+        self.assertIn("bad-timing", audit.audit_text(zero, "x.en.srt").issues)
+        dup = ("1\n00:00:01,000 --> 00:00:02,000\nHello there.\n\n"
+               "2\n00:00:02,000 --> 00:00:03,000\nHello there.\n")
+        self.assertIn("duplicate-lines", audit.audit_text(dup, "x.en.srt").issues)
 
 
 class DualLanguageTests(unittest.TestCase):

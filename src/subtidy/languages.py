@@ -255,6 +255,7 @@ NAMES = {
     "de": "German", "fr": "French", "es": "Spanish", "it": "Italian", "pt": "Portuguese",
     "nl": "Dutch", "pl": "Polish", "cs": "Czech", "sk": "Slovak", "hu": "Hungarian",
     "ro": "Romanian", "tr": "Turkish", "ru": "Russian", "uk": "Ukrainian", "bg": "Bulgarian",
+    "da": "Danish", "fi": "Finnish", "id": "Indonesian", "sv": "Swedish",
     "el": "Greek", "ar": "Arabic", "he": "Hebrew", "ja": "Japanese", "zh": "Chinese",
     "ko": "Korean", "th": "Thai", "hi": "Hindi",
 }

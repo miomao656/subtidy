@@ -151,6 +151,13 @@ class VerifySourceTests(unittest.TestCase):
 
 
 class LockStaleTests(unittest.TestCase):
+    def test_release_without_ownership_leaves_foreign_lock(self):
+        with tempfile.TemporaryDirectory() as d:
+            path = pathlib.Path(d) / "x.lock"
+            path.write_text(str(__import__("os").getpid()))
+            run.Lock(path).release()
+            self.assertTrue(path.exists())
+
     def test_dead_pid_lock_is_reclaimed(self):
         with tempfile.TemporaryDirectory() as d:
             path = pathlib.Path(d) / "x.lock"

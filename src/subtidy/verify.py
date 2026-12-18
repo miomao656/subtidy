@@ -15,14 +15,15 @@ from .text import decode
 def _hint(path: Path) -> str | None:
     """".hr.srt" -> "hr": the language the filename claims."""
     parts = path.name.split(".")
-    return parts[-2].lower() if len(parts) >= 3 else None
+    return languages.canonical(parts[-2].lower()) if len(parts) >= 3 else None
 
 
 def verify(src: Path, target: Path, strict: bool = False,
            src_lang: str | None = None, tgt_lang: str | None = None) -> dict:
     """src_lang / tgt_lang accept "auto" (detect from the files) or an ISO code."""
     problems: dict[str, list[str]] = {"structural": [], "content": []}
-    want_src: str | None = None if (src_lang in (None, "auto")) else src_lang
+    want_src: str | None = (None if (src_lang in (None, "auto"))
+                            else languages.canonical(src_lang))
     detected_tgt = ""
     if not src.exists():
         problems["structural"].append("source missing")
@@ -35,7 +36,8 @@ def verify(src: Path, target: Path, strict: bool = False,
         b = srt.parse(decode(target.read_bytes()))
         src_text = decode(src.read_bytes()) if src.exists() else ""
         target_text = decode(target.read_bytes()) if target.exists() else ""
-        want_tgt = None if (tgt_lang in (None, "auto")) else tgt_lang
+        want_tgt = (None if (tgt_lang in (None, "auto"))
+                    else languages.canonical(tgt_lang))
         if not want_src:
             want_src = languages.detect(src_text, hint=_hint(src))[0] if src_text else None
         detected_tgt, _conf = languages.detect(target_text, hint=want_tgt or _hint(target))
@@ -65,7 +67,8 @@ def verify(src: Path, target: Path, strict: bool = False,
             if strict and a:
                 if len(a) != len(b):
                     problems["content"].append("cue count %d != source %d" % (len(b), len(a)))
-                drift = sum(1 for x, y in zip(a, b) if abs(x.start - y.start) > 0.05)
+                drift = sum(1 for x, y in zip(a, b)
+                            if abs(x.start - y.start) > 0.05 or abs(x.end - y.end) > 0.05)
                 if drift > max(2, len(a) // 100):
                     problems["content"].append("%d timing(s) differ from source" % drift)
     code = 0 if not problems["structural"] and not problems["content"] else (

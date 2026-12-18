@@ -102,6 +102,16 @@ class CliTests(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertEqual(json.loads(out)["changed"], 1)
 
+    def test_purge_backups_with_lock_releases_lock(self):
+        with tempfile.TemporaryDirectory() as d:
+            orig = pathlib.Path(d) / "a.srt.orig"
+            orig.write_text("backup")
+            lock = pathlib.Path(d) / "run.lock"
+            code, out, _ = run("normalize", d, "--purge-backups", "--lock", str(lock))
+            self.assertEqual(code, 0)
+            self.assertEqual(json.loads(out)["purged"], 1)
+            self.assertFalse(lock.exists())
+
     def test_serve_delegates(self):
         from subtidy import service
         called = {}

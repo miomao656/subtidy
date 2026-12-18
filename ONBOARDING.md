@@ -76,7 +76,7 @@ behind your own auth if you expose it.
 | symptom | fix |
 |---|---|
 | `no-cues` on a `.srt` | it is probably WebVTT renamed — audit reports `webvtt-not-srt`; convert properly |
-| `language-mismatch` on a clean file | the filename hint wins; rename the file or pass a language in `verify` |
+| `language-mismatch` on a clean file | the filename hint only breaks near-ties; rename the file or pass a language in `verify` |
 | a repair you did not expect | `normalize --dry-run` first; every change is listed with its pathology |
 | `.orig` files everywhere | `subtidy normalize … --purge-backups` |
 | "another run holds the lock" | wait, or check the pid inside the lock file; a dead pid is reclaimed |

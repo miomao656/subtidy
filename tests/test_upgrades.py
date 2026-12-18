@@ -1,7 +1,7 @@
 """split, resumable journal, lock, language plumbing — the upgrades, each pinned."""
 import contextlib, io, json, pathlib, tempfile, unittest
 
-from subtidy import cli, languages as L, normalize, run, split, srt
+from subtidy import cli, languages as L, normalize, run, split, srt, verify
 
 FX = pathlib.Path(__file__).parent / "fixtures"
 
@@ -87,6 +87,13 @@ class LockTests(unittest.TestCase):
                 self.assertTrue(p.exists())
             self.assertFalse(p.exists())
 
+    def test_release_after_lock_file_disappears(self):
+        with tempfile.TemporaryDirectory() as d:
+            lock = run.Lock(pathlib.Path(d) / "x.lock")
+            self.assertTrue(lock.acquire())
+            lock.path.unlink()
+            lock.release()          # must not raise if the file vanished
+
     def test_release_when_never_acquired(self):
         with tempfile.TemporaryDirectory() as d:
             run.Lock(pathlib.Path(d) / "x.lock").release()      # must not raise
@@ -170,6 +177,17 @@ class CliUpgradeTests(unittest.TestCase):
                                   "--src-lang", "en", "--tgt-lang", "hr")
             self.assertEqual(code, 0)
             self.assertEqual(json.loads(out)["src_lang"], "en")
+
+    def test_verify_language_flags_canonicalise_iso3(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            src = pathlib.Path(d) / "s.en.srt"; tgt = pathlib.Path(d) / "s.hr.srt"
+            src.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello there.\n")
+            tgt.write_text("1\n00:00:01,000 --> 00:00:02,000\nHello there.\n")
+            res = verify.verify(src, tgt, src_lang="eng", tgt_lang="hrv")
+            self.assertEqual(res["src_lang"], "en")
+            self.assertEqual(res["target_lang"], "en")
+            self.assertFalse(res["ok"])
 
 
 class LanguagePlumbingTests(unittest.TestCase):

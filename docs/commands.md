@@ -21,7 +21,7 @@ subtidy audit PATH... [--json] [--out FILE] [--format text|json|sarif]
 | `--fail-on N` | exit 1 only when more than N files have issues |
 
 Pathologies: `crlf`, `markup`, `ass-override`, `html-entity`, `drawing-junk`, `empty-cue`, `no-letters-cue`,
-`oversize`, `undersized`, `mostly-duplicate`, `bad-timing`, `overlap`, `long-line`, `multilingual-cue`,
+`oversize`, `undersized`, `mostly-duplicate`, `duplicate-lines`, `bad-timing` (reversed or zero duration), `overlap`, `long-line`, `multilingual-cue`,
 `foreign-script-cue`, `language-mismatch`, `webvtt-not-srt`, `no-cues`, `unreadable`.
 
 ## normalize — repair
@@ -48,7 +48,7 @@ subtidy verify SRC TARGET [--strict] [--json] [--diff] [--src-lang CODE] [--tgt-
 ```
 
 - lenient (default): missing/incomplete target, empty cues, untranslated lines, same-language target, script leftovers.
-- `--strict`: additionally cue count and timing equality (only valid for output produced 1:1 from the source).
+- `--strict`: additionally cue count and start/end timing equality (only valid for output produced 1:1 from the source).
 - `--diff`: cue-level `source`/`target` rows (up to 50).
 
 JSON: `{"src", "target", "strict", "src_lang", "target_lang", "ok", "code", "structural": [...], "content": [...]}`.
@@ -86,5 +86,6 @@ subtidy serve [--root DIR ...] [--host 127.0.0.1] [--port 8765]
 | `POST /verify` | `{"src", "target", "strict"}` | same result as the CLI |
 | `POST /split` | `{"paths", "max_cues", "dry_run"}` | includes written part paths |
 
-Bodies are JSON, capped at 1 MB (413 above). Unknown paths return 404. The service has no authentication — bind
-localhost or put it behind a reverse proxy with auth.
+Bodies are JSON objects, capped at 1 MB (413 above); `paths` must be a list of strings, booleans must be JSON
+booleans, and `max_cues` must be a positive integer — invalid shapes return 400. Unknown paths return 404. The
+service has no authentication — bind localhost or put it behind a reverse proxy with auth.

@@ -3,6 +3,26 @@
 All notable changes to this project. The format follows [Keep a Changelog](https://keepachangelog.com/),
 and the project adheres to [Semantic Versioning](https://semver.org/).
 
+## [1.1.4] — 2026-12-18
+
+### Fixed
+
+- `audit` now reports `crlf`, zero-duration `bad-timing`, and consecutive `duplicate-lines`; it previously
+  missed them despite documenting them.
+- `verify --strict` now compares cue end timestamps as well as starts; `--src-lang`/`--tgt-lang` accept
+  ISO3 codes and canonicalise them.
+- Four-digit timestamp fractions are scaled instead of truncated.
+- `Lock.release` only removes a lock it owns; `normalize --lock --purge-backups` releases its lock before exit.
+- HTTP service rejects malformed bodies, non-list paths, invalid booleans/`max_cues`, and negative
+  `Content-Length` with 400 (no handler crashes).
+- Added display names for Danish, Finnish, Indonesian and Swedish; documentation now reports 31 profiles.
+
+### Documentation
+
+- Corrected strict timing, service validation, language-profile count and `text.read_text` guard wording.
+- Documented the remaining parser limitation: blocks with no parseable timing line are skipped and can be
+  dropped by `normalize`.
+
 ## [1.1.3] — 2026-12-18
 
 ### Changed

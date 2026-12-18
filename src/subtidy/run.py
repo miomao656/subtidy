@@ -51,13 +51,15 @@ class Lock:
             pass
 
     def release(self) -> None:
-        if self.fd is not None:
+        owned = self.fd is not None
+        if owned:
             os.close(self.fd)
             self.fd = None
-        try:
-            self.path.unlink()
-        except FileNotFoundError:
-            pass
+        if owned:
+            try:
+                self.path.unlink()
+            except FileNotFoundError:
+                pass
 
     def __enter__(self):
         if not self.acquire():

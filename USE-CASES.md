@@ -3,7 +3,7 @@
 Scope: `subtidy` is a **CLI**, an **HTTP service** and an importable **library** for subtitle (`.srt`) libraries.
 Every row is either covered by a named test or explicitly out of scope.
 
-Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **220 tests**;
+Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **238 tests**;
 `coverage report` → **100 % statements and branches** (gate 95 % in CI, Python 3.10/3.12/3.13).
 
 ## Actors
@@ -115,6 +115,12 @@ Verification: `PYTHONPATH=src python -m unittest discover -s tests` → **220 te
 | U63 | Doctor: python/version/root/language profiles/cwd | `doctor.check` | `test_reports_python_and_version`, `test_missing_root_is_reported`, `test_doctor_survives_cwd_failure` |
 | U64 | Lock acquire/release/wait semantics | `run.Lock` | `test_acquire_and_release`, `test_second_acquire_fails`, `test_wait_then_fail`, `test_context_manager_raises_when_held` |
 | U65 | Library embedding (import modules directly) | `subtidy.*` | every test module drives the real modules |
+| U66 | Audit reports CRLF, zero-duration timings, and consecutive duplicate lines | `audit_text` checks raw text and adjacent cues | `test_audit_reports_crlf`, `test_audit_reports_zero_duration_and_duplicate_lines` |
+| U67 | Strict verify compares both start and end timestamps; language overrides accept ISO3 codes | `verify.py` drift and canonical hints | `test_strict_end_timing_drift`, `test_verify_language_flags_canonicalise_iso3` |
+| U68 | Four-digit timestamp fractions are scaled correctly rather than truncated | `srt._one_time` | `test_four_digit_fraction_is_scaled` |
+| U69 | Lock release is ownership-safe; purge-backups releases its lock before returning | `run.Lock.release`, `cli.py` normalize path | `test_release_without_ownership_leaves_foreign_lock`, `test_purge_backups_with_lock_releases_lock`, `test_release_after_lock_file_disappears` |
+| U70 | Service rejects malformed request shapes, invalid booleans/max_cues, and negative Content-Length with 400 | `service.Handler.do_POST`, `_paths_from` | `test_json_body_must_be_object_and_types_are_validated`, `test_explicit_paths_and_verify_bools`, `test_negative_content_length_is_400` |
+| U71 | All bundled language profiles have display names | `languages.NAMES` | `test_names_cover_all_profiles` |
 
 ## 8. Explicitly out of scope (1.x)
 

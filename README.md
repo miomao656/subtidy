@@ -31,19 +31,19 @@ One command, no package index:
 
 ```bash
 ./install.sh                 # latest GitHub release wheel; checksum-verified when `gh` is available
-./install.sh v1.1.3          # pin a release
+./install.sh v1.1.4          # pin a release
 ./install.sh --systemd /library   # also serve it over HTTP on 127.0.0.1:8765
 ```
 
 Or install directly:
 
 ```bash
-pip install https://github.com/miomao656/subtidy/releases/download/v1.1.3/subtidy-1.1.3-py3-none-any.whl
-pip install "git+https://github.com/miomao656/subtidy.git@v1.1.3"
+pip install https://github.com/miomao656/subtidy/releases/download/v1.1.4/subtidy-1.1.4-py3-none-any.whl
+pip install "git+https://github.com/miomao656/subtidy.git@v1.1.4"
 ```
 
 Every release ships `subtidy-X.Y.Z-py3-none-any.whl`, `subtidy-X.Y.Z.tar.gz` and `SHA256SUMS.txt`. Verify offline
-installs with `gh release download v1.1.3 --repo miomao656/subtidy --pattern "*"` and `sha256sum -c SHA256SUMS.txt`
+installs with `gh release download v1.1.4 --repo miomao656/subtidy --pattern "*"` and `sha256sum -c SHA256SUMS.txt`
 (plain `curl` on the download URL is CDN-backed and can briefly serve previous bytes after a re-upload).
 
 Check that the installation can do its job:
@@ -52,8 +52,8 @@ Check that the installation can do its job:
 $ subtidy doctor /library
 {"ok": true, "checks": [
   {"check": "python", "ok": true, "detail": "3.13.18", "fatal": true},
-  {"check": "version", "ok": true, "detail": "1.1.3", "fatal": false},
-  {"check": "language profiles", "ok": true, "detail": "27 languages", "fatal": false},
+  {"check": "version", "ok": true, "detail": "1.1.4", "fatal": false},
+  {"check": "language profiles", "ok": true, "detail": "31 languages", "fatal": false},
   {"check": "root /library", "ok": true, "detail": "readable", "fatal": false}]}
 ```
 
@@ -66,7 +66,7 @@ $ subtidy doctor /library
   (`--lock`, stale locks reclaimed). Markup/entities/bidi stripped, CRLF fixed, drawings dropped, duplicates merged,
   long lines wrapped (never cut), zero/overlap timing repaired, wrong encodings rewritten as UTF-8.
 - **`verify`** — lenient by default (empty cues, untranslated lines, same-language target, script leftovers);
-  `--strict` adds cue-count and timing equality. Cue-level `--diff` for the person fixing it.
+  `--strict` adds cue-count and start/end timing equality. Cue-level `--diff` for the person fixing it.
 - **`split`** — break files a pipeline refuses into `name.partN.srt`, optionally retiring the original.
 - **HTTP service** — the same operations over `GET /health|/doctor|/audit` and `POST /normalize|/verify|/split`,
   read-only by default, 1 MB body cap, no auth (bind localhost).
@@ -87,7 +87,7 @@ Exit codes: `0` clean · `1` audit above `--fail-on` / lock held / doctor unheal
 
 ## Language agnostic
 
-Detection is script + stop-word + diacritic based (no models, no downloads): 27 language profiles, Latin/Cyrillic/Arabic/
+Detection is script + stop-word + diacritic based (no models, no downloads): 31 language profiles, Latin/Cyrillic/Arabic/
 CJK scripts, ISO-2/ISO-3 names, filename hints. A language with no profile is reported as unknown instead of guessed,
 and comparison is family-aware (a Croatian file is never "actually French"). Dual-language cues are flagged only
 across writing systems — a Latin pair is indistinguishable from wrapped text without a language model.
@@ -113,7 +113,7 @@ PYTHONPATH=src .venv/bin/python -m coverage run -m unittest discover -s tests
 .venv/bin/python -m coverage report        # gate 95 % · actual 100 %
 ```
 
-**220 tests, 100 % statements and branches**, CI on Python 3.10/3.12/3.13. Repository conventions for agents live in
+**238 tests, 100 % statements and branches**, CI on Python 3.10/3.12/3.13. Repository conventions for agents live in
 [AGENTS.md](AGENTS.md) and [`.agents/`](.agents/). No runtime dependencies.
 
 MIT licensed.

@@ -74,10 +74,10 @@ def main(argv=None) -> int:
         if guard is not None and not guard.acquire():
             print(json.dumps({"error": "another run holds the lock: %s" % args.lock}))
             return 1
-        if args.purge_backups:
-            print(json.dumps({"purged": normalize.purge_backups(args.paths)}, indent=1))
-            return 0
         try:
+            if args.purge_backups:
+                print(json.dumps({"purged": normalize.purge_backups(args.paths)}, indent=1))
+                return 0
             res = normalize.normalize_paths(
                 args.paths, dry_run=args.dry_run, jobs=args.jobs,
                 journal=pathlib.Path(args.journal) if args.journal else None,

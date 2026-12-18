@@ -175,6 +175,21 @@ class RemainingBranchTests(unittest.TestCase):
             res = verify.verify(src, tgt, strict=True)
             self.assertTrue(any("timing" in p for p in res["content"]))
 
+    def test_strict_end_timing_drift(self):
+        with tempfile.TemporaryDirectory() as d:
+            src = pathlib.Path(d) / "s.en.srt"; tgt = pathlib.Path(d) / "s.hr.srt"
+            block = "".join(
+                "%d\n00:00:%02d,000 --> 00:00:%02d,000\n%s\n\n"
+                % (i, i, i + 1, text)
+                for i, text in ((1, "Hello there."), (2, "Good day."), (3, "Yes.")))
+            src.write_text(block)
+            tgt.write_text(block.replace("00:00:02,000", "00:00:02,500")
+                            .replace("00:00:03,000", "00:00:03,500")
+                            .replace("00:00:04,000", "00:00:04,500"))
+            res = verify.verify(src, tgt, strict=True)
+            self.assertFalse(res["ok"])
+            self.assertTrue(any("timing" in p for p in res["content"]), res)
+
 
 class CoverageTailTests(unittest.TestCase):
     def test_cli_human_output_lists_issue_counts(self):

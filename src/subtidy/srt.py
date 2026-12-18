@@ -41,7 +41,7 @@ def stamp(seconds: float) -> str:
 
 
 def _one_time(h: str, mi: str, se: str, frac: str | None) -> float:
-    ms = int((frac or "0").ljust(3, "0")[:3])
+    ms = float("0." + (frac or "0")) * 1000
     return int(h) * 3600 + int(mi) * 60 + int(se) + ms / 1000
 
 

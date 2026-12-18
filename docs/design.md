@@ -75,8 +75,9 @@ Each rule exists because skipping it caused damage somewhere:
    leave a half-written subtitle.
 3. **Backups on first change** (`.orig`), never overwritten afterwards.
 4. **Idempotent.** A second `normalize` changes nothing.
-5. **Lossless parsing.** Damaged cues are kept, not dropped: `audit` reports them and `normalize`
-   repairs them. Dropping them at parse time silently loses dialogue.
+5. **Lossless parsing.** Damaged *timings* are kept, not dropped: reversed or zero-duration cues are represented
+   and `audit` reports them; `normalize` repairs them. Blocks with no parseable timing line are still skipped (a
+   known limitation); this reduces the cue count and `normalize` can drop that block, so inspect `audit` cue counts.
 6. **Conservative detection.** A vector-path test needs several numeric coordinates, so captions that
    merely look code-like (short alphanumeric codes) survive.
 7. **Two levels of verification.** Lenient checks hold for any pair; 1:1 checks are opt-in.

@@ -95,6 +95,8 @@ def _hinted_lang(path: str) -> str | None:
 def audit_text(text: str, path: str = "") -> Report:
     cues = srt.parse(text)
     r = Report(path=path, cues=len(cues))
+    if "\r" in text:
+        r.issues.append("crlf")
     if not cues:
         r.issues.append("webvtt-not-srt" if looks_like_vtt(text) else "no-cues")
         return r
@@ -105,12 +107,14 @@ def audit_text(text: str, path: str = "") -> Report:
     if any(is_drawing(clean_text(b)) for b in bodies if b.strip()): r.issues.append("drawing-junk")
     if any(not clean_text(b) for b in bodies): r.issues.append("empty-cue")
     if any(not any(ch.isalpha() for ch in b) for b in bodies): r.issues.append("no-letters-cue")
+    if any(a.text == b.text and a.text for a, b in zip(cues, cues[1:])):
+        r.issues.append("duplicate-lines")
     if len(cues) > 2500: r.issues.append("oversize")
     if len(cues) < 20: r.issues.append("undersized")     # stub/trailer file, not a real subtitle
     if len({b.strip() for b in bodies if b.strip()}) < len(cues) / 2:
         r.issues.append("mostly-duplicate")
-    zero = sum(1 for c in cues if c.end < c.start)
-    if zero: r.issues.append("bad-timing")
+    if any(c.end <= c.start for c in cues):
+        r.issues.append("bad-timing")
     overlaps = sum(1 for a, b in zip(cues, cues[1:]) if b.start < a.end - 0.5)
     if overlaps > 2: r.issues.append("overlap")
     if any(len(line) > 250 for cue in cues for line in (cue.lines or [cue.text])):

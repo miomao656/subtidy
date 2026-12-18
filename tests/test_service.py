@@ -92,3 +92,42 @@ class ServiceTests(unittest.TestCase):
         self.assertEqual(code, 404)
         code, _ = _call(self.base + "/nope", {})
         self.assertEqual(code, 404)
+
+    def test_json_body_must_be_object_and_types_are_validated(self):
+        code, body = _call(self.base + "/normalize", ["not", "an", "object"])
+        self.assertEqual(code, 400)
+        for endpoint, payload in (
+            ("/normalize", {"paths": "not-a-list"}),
+            ("/normalize", {"dry_run": "true"}),
+            ("/split", {"paths": [1]}),
+            ("/split", {"dry_run": "false"}),
+            ("/split", {"max_cues": 0}),
+            ("/split", {"max_cues": "x"}),
+            ("/split", {"max_cues": True}),
+            ("/verify", {"src": 1, "target": "x"}),
+            ("/verify", {"src": "x", "target": 2}),
+            ("/verify", {"src": "x", "target": "y", "strict": "yes"}),
+        ):
+            code, _ = _call(self.base + endpoint, payload)
+            self.assertEqual(code, 400, (endpoint, payload))
+
+    def test_explicit_paths_and_verify_bools(self):
+        code, body = _call(self.base + "/normalize", {"paths": [str(FX)], "dry_run": True})
+        self.assertEqual(code, 200)
+        self.assertTrue(body["dry_run"])
+        code, body = _call(self.base + "/verify", {
+            "src": str(FX / "markup.srt"), "target": str(FX / "markup.srt"),
+            "strict": False})
+        self.assertEqual(code, 200)
+        self.assertIn("ok", body)
+
+    def test_negative_content_length_is_400(self):
+        import socket
+        req = ("POST /normalize HTTP/1.1\r\nHost: 127.0.0.1\r\n"
+               "Content-Type: application/json\r\nContent-Length: -1\r\n"
+               "Connection: close\r\n\r\n")
+        with socket.create_connection(("127.0.0.1", self.httpd.server_address[1]),
+                                      timeout=5) as sock:
+            sock.sendall(req.encode())
+            data = sock.recv(4096)
+        self.assertIn(b"400", data.split(b"\r\n")[0])

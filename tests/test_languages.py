@@ -154,6 +154,10 @@ class IsoCodeTests(unittest.TestCase):
         self.assertEqual(L.canonical("EN"), "en")
         self.assertEqual(L.canonical("zzz"), "zzz")
 
+    def test_names_cover_all_profiles(self):
+        for code in ("da", "fi", "id", "sv"):
+            self.assertNotEqual(L.name(code), code)
+
     def test_names_accept_three_letter_codes(self):
         self.assertEqual(L.name("hrv"), "Croatian")
         self.assertEqual(L.name("eng"), "English")
