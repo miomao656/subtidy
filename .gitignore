@@ -1,0 +1,13 @@
+__pycache__/
+*.pyc
+build/
+dist/
+*.egg-info/
+.coverage
+coverage.xml
+.subtidy.journal
+*.subtidy-tmp
+.archify/
+docs/diagrams/*.finalize*.json
+docs/diagrams/*.browser-check.json
+docs/diagrams/*.delivery.json

@@ -1,0 +1,21 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.10", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: pip install coverage
+      - run: PYTHONPATH=src python -m unittest discover -s tests -v
+      - name: coverage gate (95%)
+        run: |
+          PYTHONPATH=src python -m coverage run --source=src/subtidy -m unittest discover -s tests
+          python -m coverage report --fail-under=95
+      - run: PYTHONPATH=src python -m subtidy.cli audit tests/fixtures --json
+        continue-on-error: true
